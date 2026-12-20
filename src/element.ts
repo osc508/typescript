@@ -1,0 +1,189 @@
+/** What an element is. Roles are ARIA's (§7.6). */
+export type Role =
+  | "generic"
+  | "group"
+  | "region"
+  | "heading"
+  | "paragraph"
+  | "text"
+  | "separator"
+  | "toolbar"
+  | "document"
+  | "log"
+  | "status"
+  | "alert"
+  | "timer"
+  | "figure"
+  | "image"
+  | "note"
+  | "code"
+  | "terminal"
+  | "button"
+  | "link"
+  | "checkbox"
+  | "radio"
+  | "radiogroup"
+  | "switch"
+  | "textbox"
+  | "searchbox"
+  | "combobox"
+  | "slider"
+  | "spinbutton"
+  | "progressbar"
+  | "meter"
+  | "scrollbar"
+  | "list"
+  | "listitem"
+  | "listbox"
+  | "option"
+  | "menu"
+  | "menubar"
+  | "menuitem"
+  | "menuitemcheckbox"
+  | "menuitemradio"
+  | "tablist"
+  | "tab"
+  | "tabpanel"
+  | "tree"
+  | "treeitem"
+  | "table"
+  | "grid"
+  | "row"
+  | "rowgroup"
+  | "cell"
+  | "gridcell"
+  | "columnheader"
+  | "rowheader"
+  | "dialog"
+  | "alertdialog"
+  | "tooltip"
+
+/** The actions in-band terminals send as numbers, from 1 (§9.1). */
+export const numericActions = [
+  "click",
+  "focus",
+  "expand",
+  "collapse",
+  "increment",
+  "decrement",
+  "scroll_into_view",
+  "scroll_up",
+  "scroll_down",
+  "show_context_menu",
+  "dismiss",
+  "custom",
+] as const
+
+export type ActionName = (typeof numericActions)[number] | "set_value" | "set_selection"
+
+/** How changes to an element are announced (§7.4). */
+export type Live = "off" | "polite" | "assertive"
+
+/** An action of the program's own (§9.2). `id` is 1 to 65535. */
+export interface CustomAction {
+  id: number
+  label: string
+}
+
+/** A caret, when both ends are equal, or a selection, in code points into `value`. See {@link codePointOffset}. */
+export interface Selection {
+  anchor: number
+  focus: number
+}
+
+/** A rectangle of cells, relative to the program's region: column, row, columns, rows. */
+export type Bounds = readonly [col: number, row: number, cols: number, rows: number]
+
+/** One control and what's inside it (§7.3). Fields left out aren't sent. */
+export interface Element {
+  /**
+   * Names the element, and has to be the same from one tree to the next for the terminal to see it as the same
+   * element. Use something that belongs to the thing shown, such as a file's path, rather than its row. Keys are
+   * unique in the whole tree; a repeated one gets a suffix. An element with no key is named after its parent and its
+   * place in it.
+   */
+  key?: string
+  role: Role
+  label?: string
+  value?: string
+  description?: string
+  placeholder?: string
+  lang?: string
+
+  /** Actions the element accepts. The terminal offers no others. */
+  actions?: readonly Exclude<ActionName, "custom">[]
+  customActions?: readonly CustomAction[]
+
+  /** `false` says the element can be selected but isn't, which is different from leaving it out. */
+  selected?: boolean
+  checked?: boolean | "mixed"
+  expanded?: boolean
+  pressed?: boolean
+
+  busy?: boolean
+  disabled?: boolean
+  required?: boolean
+  invalid?: boolean
+  /** A secret. Its value is never sent (§13.3). */
+  protected?: boolean
+  multiline?: boolean
+  multiselectable?: boolean
+  readonly?: boolean
+
+  num?: number
+  min?: number
+  max?: number
+  step?: number
+
+  /** 1-based. `size` may be more than the elements present, for long lists that only include what's on screen. */
+  pos?: number
+  size?: number
+  level?: number
+  rows?: number
+  cols?: number
+  row?: number
+  col?: number
+
+  live?: Live
+  selection?: Selection
+  bounds?: Bounds
+
+  /** Keys of other elements in the tree. */
+  labelledBy?: readonly string[]
+  describedBy?: readonly string[]
+  controls?: readonly string[]
+  activeDescendant?: string
+
+  children?: readonly Element[]
+}
+
+/** The part of the screen an inline program draws in (§7.5). */
+export interface Region {
+  rows: number
+  /** The region's row the cursor is on after a frame, from 0. The last one if it's left out. */
+  cursor?: number
+}
+
+/** A program's whole interface, as it is on screen now. */
+export interface Tree {
+  root: Element
+  /** The key of the element the user's attention is on. Left out, or missing from the tree, means the root. */
+  focus?: string
+  /** Whether the tree stands in for the terminal's text or adds to it (§12.3). `replace` if left out. */
+  presentation?: "replace" | "supplement"
+  /** Left out for fullscreen programs. */
+  region?: Region
+}
+
+/** Something a consumer asked the program to do. */
+export type Action = {
+  /** The key of the element to act on. */
+  key: string
+} & ActionDetail
+
+export type ActionDetail =
+  | { name: Exclude<ActionName, "custom" | "set_value" | "set_selection"> }
+  | { name: "custom"; id: number }
+  /** `value` or `num` is there, depending on the element. */
+  | { name: "set_value"; value?: string; num?: number }
+  | { name: "set_selection"; selection: Selection }
