@@ -64,7 +64,7 @@ answer (OpenTUI's `renderer.fenceTerminal`). Without one,
 `suspend` and `close` read the terminal's last replies before they resolve, so
 nothing meant for the program reaches the shell (§6.6).
 
-`format` writes a tree out for snapshot tests (§12.5). Nothing in the library
+`format` writes a tree out for snapshot tests (§11.5). Nothing in the library
 logs what a tree says.
 
 ## Tests

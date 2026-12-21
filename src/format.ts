@@ -1,12 +1,12 @@
 import type { Element, Tree } from "./element.ts"
 
 /**
- * Writes a tree out for a test to compare, one element to a line, without a terminal (§12.5):
+ * Writes a tree out for a test to compare, one element to a line, without a terminal (§11.5):
  *
  *     group "Files"
  *       option "main.go" selected 1/2 [click] *
  *
- * The focus is marked with a star. Don't log the result: it has everything that's on screen in it (§13.4).
+ * The focus is marked with a star. Don't log the result: it has everything that's on screen in it (§12.4).
  */
 export function format(tree: Tree): string {
   const states = ["busy", "disabled", "required", "invalid", "protected", "multiselectable", "readonly"] as const

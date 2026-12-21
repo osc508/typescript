@@ -1,6 +1,6 @@
 import type { Element, Tree } from "./element.ts"
 
-// Limits that hold whatever the terminal advertises (§14).
+// Limits that hold whatever the terminal advertises (§13).
 const maxDepth = 64
 const maxChildren = 2000
 const maxText = 1024
@@ -116,14 +116,14 @@ export class Compiler {
   }
 }
 
-/** Copies an element, making it fit the limits (§14) and the rules on text (§13.1). Text that's too long is cut. */
+/** Copies an element, making it fit the limits (§13) and the rules on text (§12.1). Text that's too long is cut. */
 function wire(element: Element) {
   const text = (value?: string) => (value ? clean(value, maxText) : undefined)
   const flag = (value?: boolean) => value || undefined
   const count = (value?: number) => (value && value > 0 ? Math.trunc(value) : undefined)
   const lines =
     element.multiline || element.role === "document" || element.role === "code" || element.role === "log" || false
-  // A secret's value stays here, and so does how long it is (§13.3).
+  // A secret's value stays here, and so does how long it is (§12.3).
   const value = element.value && !element.protected ? clean(element.value, maxValue, lines) : undefined
   return {
     role: element.role,

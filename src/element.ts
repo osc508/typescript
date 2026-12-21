@@ -124,7 +124,7 @@ export interface Element {
   disabled?: boolean
   required?: boolean
   invalid?: boolean
-  /** A secret. Its value is never sent (§13.3). */
+  /** A secret. Its value is never sent (§12.3). */
   protected?: boolean
   multiline?: boolean
   multiselectable?: boolean
@@ -169,7 +169,7 @@ export interface Tree {
   root: Element
   /** The key of the element the user's attention is on. Left out, or missing from the tree, means the root. */
   focus?: string
-  /** Whether the tree stands in for the terminal's text or adds to it (§12.3). `replace` if left out. */
+  /** Whether the tree stands in for the terminal's text or adds to it (§11.3). `replace` if left out. */
   presentation?: "replace" | "supplement"
   /** Left out for fullscreen programs. */
   region?: Region
