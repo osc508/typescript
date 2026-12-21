@@ -1,5 +1,5 @@
 import { numericActions, type ActionDetail } from "./element.ts"
-import { capabilities, version, type Message, type TerminalEvent } from "./transport.ts"
+import { capabilities, type Message, type TerminalEvent } from "./transport.ts"
 
 type Fields = Record<string, unknown>
 
@@ -37,54 +37,6 @@ export function actionDetail(name: unknown, data: unknown): ActionDetail | undef
     return id === undefined ? undefined : { name, id }
   }
   return isActionName(name) && name !== "custom" ? { name } : undefined
-}
-
-export interface Multiplexer {
-  /** The multiplexer, such as "zellij" or "tmux". */
-  kind: string
-  /** The session for zellij, and the server's socket for tmux. */
-  server: string
-  pane: string
-}
-
-export function hello(name: string, mux: readonly Multiplexer[]) {
-  return JSON.stringify({ t: "hello", v: version, name, pid: process.pid, ...(mux.length > 0 && { mux }) })
-}
-
-/** A message as a line of JSON for a socket (§10), without its newline. */
-export function toLine(message: Message) {
-  switch (message.kind) {
-    case "enable":
-      return JSON.stringify({ t: "enable", trees: true, actions: message.actions, text_actions: message.actions })
-    case "disable":
-    case "clear":
-      return JSON.stringify({ t: message.kind })
-    case "update":
-    case "announce":
-      return `{"t":"${message.kind}",${message.json.slice(1)}`
-  }
-}
-
-export function fromLine(line: string): TerminalEvent | undefined {
-  const fields = parseObject(line)
-  switch (fields?.t) {
-    case "caps": {
-      const [v, chunk, msg, nodes, flags] = ["v", "chunk", "msg", "nodes", "flags"].map(
-        (key) => number(fields[key]) ?? 0,
-      )
-      return { kind: "capabilities", capabilities: capabilities(v!, chunk!, msg!, nodes!, flags!) }
-    }
-    case "demand":
-      return { kind: "demand", resync: fields.reason === 1 }
-    case "idle":
-      return { kind: "idle" }
-    case "action": {
-      const node = number(fields.node)
-      const action = actionDetail(fields.do, fields.data)
-      return node === undefined || !action ? undefined : { kind: "action", node, action }
-    }
-  }
-  return undefined // from a later revision
 }
 
 /** A message as escape sequences no longer than `chunk` bytes (§3.3). `group` is different for each message. */
