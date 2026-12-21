@@ -5,9 +5,17 @@
   "license": "MIT",
   "private": true,
   "type": "module",
-  "exports": "./src/index.ts",
-  "files": ["src"],
+  "exports": {
+    "bun": "./src/index.ts",
+    "node": {
+      "types": "./dist/index.d.ts",
+      "default": "./dist/index.js"
+    },
+    "default": "./src/index.ts"
+  },
+  "files": ["src", "dist"],
   "scripts": {
+    "build": "tsc -p tsconfig.build.json",
     "test": "bun test",
     "typecheck": "tsc --noEmit"
   },

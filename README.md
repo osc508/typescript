@@ -67,6 +67,18 @@ nothing meant for the program reaches the shell (§6.6).
 `format` writes a tree out for snapshot tests (§11.5). Nothing in the library
 logs what a tree says.
 
+## Node
+
+Bun runs the sources as they are. Node doesn't take TypeScript from packages,
+so build JavaScript for it first, into `dist`:
+
+```
+bun run build
+```
+
+[Ink](https://github.com/vadimdemedes/ink)'s proof of concept
+(`~/osc508/ink-osc508`) uses it that way.
+
 ## Tests
 
 ```
