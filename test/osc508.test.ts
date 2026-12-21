@@ -116,7 +116,7 @@ test("answers each demand with a full tree, and stops sending changes if the ter
   const { client, updates, inBand } = await started()
   const many = (label: string) => list("a", "b", "c", "d", label)
   for (let round = 0; round < 5; round++) {
-    inBand.feed("\x1b[?508;2y")
+    inBand.feed(round === 0 ? "\x1b[?508;2y" : "\x1b[?508;2;1y")
     client.publish(many(`x${round}`))
     client.publish(many(`y${round}`))
   }
@@ -134,6 +134,17 @@ test("answers each demand with a full tree, and stops sending changes if the ter
   ])
   inBand.feed("\x1b[?508;3y")
   expect(client.wanted).toBe(false)
+})
+
+test("doesn't count consumers attaching against incremental updates", async () => {
+  const { client, updates, inBand } = await started()
+  const many = (label: string) => list("a", "b", "c", "d", label)
+  for (let round = 0; round < 5; round++) {
+    inBand.feed("\x1b[?508;2y")
+    client.publish(many(`x${round}`))
+    client.publish(many(`y${round}`))
+  }
+  expect(updates().map((update) => Boolean(update.full))).toEqual(Array.from({ length: 10 }, (_, i) => i % 2 === 0))
 })
 
 test("numbers the chunks of a long message, and keeps each within the limit", async () => {

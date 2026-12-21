@@ -75,8 +75,9 @@ export function fromLine(line: string): TerminalEvent | undefined {
       return { kind: "capabilities", capabilities: capabilities(v!, chunk!, msg!, nodes!, flags!) }
     }
     case "demand":
+      return { kind: "demand", resync: fields.reason === 1 }
     case "idle":
-      return { kind: fields.t }
+      return { kind: "idle" }
     case "action": {
       const node = number(fields.node)
       const action = actionDetail(fields.do, fields.data)
@@ -126,7 +127,7 @@ export function fromSequence(sequence: string): TerminalEvent | undefined {
   const [kind, ...p] = match[1]!.split(";").map(Number)
   if (kind === 1 && p.length >= 5)
     return { kind: "capabilities", capabilities: capabilities(p[0]!, p[1]!, p[2]!, p[3]!, p[4]!) }
-  if (kind === 2) return { kind: "demand" }
+  if (kind === 2) return { kind: "demand", resync: p[0] === 1 }
   if (kind === 3) return { kind: "idle" }
   if (kind !== 4 || p.length < 3) return undefined
   const action = actionDetail(numericActions[p[2]! - 1], { id: p[3] })

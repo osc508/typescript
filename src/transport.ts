@@ -47,7 +47,8 @@ export type Message =
 /** Something from the terminal (§5). */
 export type TerminalEvent =
   | { kind: "capabilities"; capabilities: Capabilities }
-  | { kind: "demand" }
+  /** `resync` means the terminal rejected an update, rather than a consumer starting to want trees (§5). */
+  | { kind: "demand"; resync: boolean }
   | { kind: "idle" }
   | { kind: "action"; node: number; action: ActionDetail }
 

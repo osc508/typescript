@@ -156,7 +156,8 @@ export class Client {
         session.limits = event.capabilities
         return
       case "demand":
-        if (session.wanted && session.sinceFull > 0) session.resyncs += 1
+        // Only a terminal that rejected an incremental update counts against them, not a consumer attaching (§8.4).
+        if (event.resync && session.wanted && session.sinceFull > 0) session.resyncs += 1
         session.sent = undefined
         session.wanted = true
         this.#options.onDemand?.()
