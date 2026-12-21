@@ -27,6 +27,13 @@ export interface InBandOptions {
    * decided by the timeout alone, and draining ends with the answer to another {@link query}, which comes in order too.
    */
   skipDeviceAttributes?: boolean
+  /**
+   * For frameworks that ask for device attributes themselves: writes `query` (which may be empty) followed by the
+   * framework's own device attributes request, and resolves once the terminal has answered it. Answers to `query` come
+   * first, as terminals answer in order, so this is the fence of §6.1 and §6.6 without the framework taking the
+   * answer meant for it. Takes the place of `write` for queries, and of {@link skipDeviceAttributes}.
+   */
+  fence?: (query: string) => Promise<unknown>
   /** How long to wait for an answer, in milliseconds. A second, if left out. */
   timeout?: number
 }
@@ -68,7 +75,8 @@ export class InBand implements Transport {
     this.#handler = handler
     this.#state = "asked"
     setTimeout(() => this.#refuse(), this.#timeout).unref()
-    this.#options.write(query + (this.#options.skipDeviceAttributes ? "" : deviceAttributes))
+    if (this.#options.fence) void this.#options.fence(query).then(() => this.#refuse())
+    else this.#options.write(query + (this.#options.skipDeviceAttributes ? "" : deviceAttributes))
   }
 
   #refuse() {
@@ -114,12 +122,12 @@ export class InBand implements Transport {
         }
         return true
       }
-      if (this.#options.skipDeviceAttributes) this.#draining?.()
+      if (this.#options.skipDeviceAttributes && !this.#options.fence) this.#draining?.()
       return true
     }
     if (isDeviceAttributes(sequence)) {
       this.#refuse()
-      if (!this.#options.skipDeviceAttributes) this.#draining?.()
+      if (!this.#options.skipDeviceAttributes && !this.#options.fence) this.#draining?.()
       return false
     }
     const event = fromSequence(sequence)
@@ -147,7 +155,8 @@ export class InBand implements Transport {
       this.#draining = undefined
       done.resolve()
     }
-    this.#options.write(this.#options.skipDeviceAttributes ? query : deviceAttributes)
+    if (this.#options.fence) void this.#options.fence("").then(() => this.#draining?.())
+    else this.#options.write(this.#options.skipDeviceAttributes ? query : deviceAttributes)
     return done.promise
   }
 

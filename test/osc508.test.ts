@@ -201,6 +201,42 @@ test("reads up to the terminal's last reply before letting go of the terminal", 
   }
 })
 
+test("leaves device attributes to a framework that fences queries itself", async () => {
+  for (const supported of [true, false]) {
+    const written: string[] = []
+    const fenced: string[] = []
+    let suspended = false
+    const inBand: InBand = new InBand({
+      timeout: 1000,
+      write: (data) => written.push(data),
+      // The framework writes the query, then its own DA1, and resolves on the DA1 answer, which nothing else sees.
+      fence: async (query) => {
+        fenced.push(query)
+        await Bun.sleep(1)
+        if (query && supported) inBand.receive("\x1b[?2508;2$y")
+        if (!query && !suspended) throw new Error("drained before the reset")
+        await Bun.sleep(1)
+      },
+    })
+    const client = new Client({ name: "test", transport: inBand })
+    client.start()
+    expect(await inBand.supported).toBe(supported)
+    expect(written.some((data) => data.includes("\x1b[c"))).toBe(false)
+    if (!supported) {
+      expect(fenced).toEqual(["\x1b[?2508$p"])
+      await client.close()
+      continue
+    }
+    suspended = true
+    const started = performance.now()
+    await client.suspend()
+    expect(performance.now() - started).toBeLessThan(500)
+    expect(written.at(-1)).toBe("\x1b[?2508l")
+    expect(fenced).toEqual(["\x1b[?2508$p", ""])
+    await client.close()
+  }
+})
+
 test("cleans and cuts text, and keeps secrets", async () => {
   const { client, updates, inBand } = await started()
   inBand.feed("\x1b[?508;2y")

@@ -55,8 +55,11 @@ await client.close()
 - `InBand` uses escape sequences on the terminal itself. Give it a `write`
   that keeps each call whole among the program's own output, and pass what
   the program reads to `feed`, or whole sequences to `receive`, which says
-  whether a sequence was the protocol's. Set `skipDeviceAttributes` if the
-  framework asks for device attributes itself.
+  whether a sequence was the protocol's. If the framework asks for device
+  attributes itself and takes the answers, give it a `fence` that sends a
+  query followed by the framework's own request and resolves on its answer
+  (OpenTUI's `renderer.fenceTerminal`). Without one, `skipDeviceAttributes`
+  decides support by timeout alone.
 - `Socket` connects to every terminal's socket in the per-user directory
   (§10), and to `OSC508_SOCKET`. Each terminal gets a session of its own. It
   also finds the single `socket` path of drafts up to 0.3.2.
