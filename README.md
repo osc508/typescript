@@ -62,21 +62,26 @@ await client.suspend() // then client.resume()
 await client.close()
 ```
 
-## Hearing the terminal
+## Handling input
 
-Everything travels in-band, as escape sequences on the terminal itself. Give
-the client a `write` that keeps each call whole among the program's own output,
-and pass what the program reads from the terminal to `feed`, split anywhere.
-`feed` returns whether the input was nothing but the protocol's, so a program
-that passes whole sequences can drop those. Set `textActions` if the program's
-input parser skips OSC sequences it doesn't know.
+Pass everything your program reads from the terminal through `client.feed`
+before you handle it yourself.
 
-If the framework asks for device attributes itself and takes the answers, give
-the client a `fence` that sends a query followed by the framework's own request
-and resolves on its answer (OpenTUI's `renderer.fenceTerminal`).
+OSC 508 is two-way, so the terminal sends messages back to your program. They
+arrive mixed in with key presses. The client needs to see them to know when to
+send the accessibility tree, and when the user has clicked something.
 
-`publish` throws a `TreeError` if the tree can't be sent, such as when two
-elements have the same key. The terminal still has the last one that could.
+`feed` returns `true` when the input was for the client, so your own input
+handling can skip it:
+
+```ts
+const input = readInput()
+
+if (!client.feed(input)) {
+  // Not an OSC 508 message, so handle it as usual.
+  handleKey(input)
+}
+```
 
 ## Suspending and exiting
 

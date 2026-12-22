@@ -48,7 +48,8 @@ export interface Options {
   /**
    * For frameworks that ask for device attributes themselves, and would take an answer meant for this: writes `query`,
    * which may be empty, followed by the framework's own device attributes request, and resolves once the terminal has
-   * answered it. Answers to `query` come first, as terminals answer in order (§6.1, §6.6).
+   * answered it. Answers to `query` come first, as terminals answer in order (§6.1, §6.6). With the OpenTUI patch, this
+   * is `renderer.fenceTerminal`.
    */
   fence?: (query: string) => Promise<unknown>
 }
