@@ -83,13 +83,29 @@ if (!client.feed(input)) {
 }
 ```
 
-## Suspending and exiting
+## Opening other programs and exiting
 
-Call `suspend` before handing the terminal to another program, such as an editor,
-and `resume` afterwards. Call `close` before exiting. `suspend` and `close` read
-the terminal's last replies before they resolve, for up to a second, so keep
-passing input on until they do. Then nothing meant for the program reaches the
-shell (§6.6).
+Some programs hand the terminal over to another one for a while, such as when
+lazygit opens your editor to write a commit message. Tell the client before you
+do that, and again when you're back:
+
+```ts
+await client.suspend()
+await openEditor()
+client.resume()
+```
+
+While the client is suspended, the terminal stops showing your program's
+accessibility tree and stops sending it messages. Without this, a screen reader
+could keep describing your program while the editor is open, and leftover OSC
+508 messages could end up in the editor as if the user had typed them.
+
+Before your program exits, call `await client.close()`, which does the same
+cleanup.
+
+`suspend` and `close` wait for the terminal's last messages. That's usually
+instant, but can take up to a second. Keep passing input to `client.feed` until
+they've finished.
 
 ## Testing a program
 
