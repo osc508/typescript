@@ -107,11 +107,6 @@ cleanup.
 instant, but can take up to a second. Keep passing input to `client.feed` until
 they've finished.
 
-## Testing a program
-
-`format` writes a tree out for snapshot tests (§11.5). Nothing in the library
-logs what a tree says.
-
 ## Bun and Node
 
 The package has JavaScript for Node 22 and later, and types. Bun runs the
