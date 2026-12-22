@@ -227,8 +227,26 @@ test("waits for an answer to the query that's still on its way", async () => {
   await Bun.sleep(5)
   expect(closed).toBe(false)
   client.feed("\x1b[?2508;2$y")
+  await Bun.sleep(5)
+  expect(closed).toBe(false)
+  client.feed("\x1b[?62;22c")
   await closing
   expect(written).toEqual(["\x1b[?2508$p\x1b[c"])
+})
+
+test("waits for every answer when it's closed soon after starting", async () => {
+  const written: string[] = []
+  const client = new Client({ name: "test", write: (data) => written.push(data) })
+  client.start()
+  client.feed("\x1b[?2508;2$y")
+  let closed = false
+  const closing = client.close().then(() => (closed = true))
+  expect(written.slice(1)).toEqual(["\x1b[?2508h", "\x1b[?2508l", "\x1b[c"])
+  client.feed("\x1b[?62;22c")
+  await Bun.sleep(5)
+  expect(closed).toBe(false)
+  client.feed("\x1b[?62;22c")
+  await closing
 })
 
 test("leaves device attributes to a framework that fences queries itself", async () => {
@@ -286,20 +304,90 @@ test("says why a tree can't be sent", async () => {
     role: "text",
   })
   const code = (tree: Tree) => {
-    try {
-      client.publish(tree)
-    } catch (error) {
-      return error instanceof TreeError ? error.code : error
-    }
+    const error = client.publish(tree)
+    expect(error).toBeInstanceOf(TreeError)
+    return error?.code
   }
   const numbered = (length: number) => list(...Array.from({ length }, (_, index) => `${index}`))
   expect(code({ root: deep })).toBe("too-deep")
   expect(code(numbered(2001))).toBe("too-many-children")
   expect(code(numbered(2000))).toBe("too-many-nodes")
-  expect(code(list("a", "b", "a"))).toBe("duplicate-key")
   const big: Element = { role: "code", value: "x".repeat(16 * 1024) }
   expect(code({ root: { role: "group", children: Array.from({ length: 20 }, () => big) } })).toBe("too-large")
   expect(updates()).toEqual([])
+  expect(client.publish(list("a"))).toBe(undefined)
+  expect(updates()).toHaveLength(1)
+})
+
+test("names an element after its place if its key is already taken", async () => {
+  const { client, updates, actions } = await started()
+  client.feed(demand)
+  expect(client.publish(list("a", "b", "a"))).toBe(undefined)
+  expect(updates()[0].nodes.map((node: { label: string }) => node.label)).toEqual(["Files", "a", "b", "a"])
+  expect(updates()[0].focus).toBe(2)
+  client.publish(list("a", "b", "a"))
+  expect(updates()).toHaveLength(1)
+  client.feed("\x1b[?508;4;0;2;1y\x1b[?508;4;0;4;1y")
+  expect(actions.map((action) => action.key)).toEqual(["a", "list\0/2"])
+})
+
+test("sends only numbers that terminals take", async () => {
+  const { client, updates } = await started()
+  client.feed(demand)
+  const children: Element[] = [
+    { role: "progressbar", num: NaN, min: -Infinity, max: Infinity, step: NaN, bounds: [0.5, -1, 3, 2] },
+    { role: "option", pos: 1.5, size: -3, level: Infinity, row: -1, col: 2.5, bounds: [0, NaN, 1, 1] },
+    { role: "slider", num: -0.5, min: -1, max: 1, step: 0.1, bounds: [2, 1, 10, 1], row: 0 },
+    { role: "textbox", value: "ab", selection: { anchor: NaN, focus: 1 } },
+  ]
+  client.publish({ root: { role: "group", children }, region: { rows: 4.5, cursor: -1 } })
+  const [{ region, nodes }] = updates()
+  expect(region).toEqual({ rows: 4 })
+  expect(nodes.slice(1)).toEqual([
+    { id: 2, role: "progressbar", bounds: [0, 0, 4, 1] },
+    { id: 3, role: "option", pos: 1, col: 2 },
+    { id: 4, role: "slider", num: -0.5, min: -1, max: 1, step: 0.1, bounds: [2, 1, 10, 1], row: 0 },
+    { id: 5, role: "textbox", value: "ab" },
+  ])
+})
+
+test("sends an empty value, which isn't the same as none", async () => {
+  const { client, updates } = await started()
+  client.feed(demand)
+  client.publish({ root: { role: "group", children: [{ role: "textbox", value: "" }, { role: "textbox" }] } })
+  expect(updates()[0].nodes.slice(1)).toEqual([
+    { id: 2, role: "textbox", value: "" },
+    { id: 3, role: "textbox" },
+  ])
+})
+
+test("takes control characters out of values set from outside", async () => {
+  const { client, actions } = await started({ textActions: true })
+  client.feed(demand)
+  const field = (multiline: boolean): Element => ({ role: "textbox", multiline, actions: ["set_value"] })
+  client.publish({ root: { role: "group", children: [field(false), field(true)] } })
+  const value = Buffer.from(JSON.stringify({ value: "ls\n\t\x1b[2J\x9brm\r" })).toString("base64")
+  for (const node of [2, 3]) client.feed(`\x1b]508;t=action:node=${node}:do=set_value;${value}\x1b\\`)
+  expect(actions.map((action) => action.name === "set_value" && action.value)).toEqual(["ls[2Jrm", "ls\n\t[2Jrm"])
+})
+
+test("isn't put off by an answer to someone else's device attributes request", async () => {
+  const written: string[] = []
+  const client = new Client({ name: "test", write: (data) => written.push(data) })
+  client.start()
+  client.feed("\x1b[?62;22c")
+  expect(client.supported).toBe(false)
+  client.feed("\x1b[?2508;2$y")
+  expect(client.supported).toBe(true)
+  expect(written.at(-1)).toBe("\x1b[?2508h")
+  // The answer to this client's own request is still to come, so it isn't the one to wait for.
+  let closed = false
+  const closing = client.close().then(() => (closed = true))
+  client.feed("\x1b[?62;22c")
+  await Bun.sleep(5)
+  expect(closed).toBe(false)
+  client.feed("\x1b[?62;22c")
+  await closing
 })
 
 test("writes a tree out for tests", () => {

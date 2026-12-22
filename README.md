@@ -36,7 +36,7 @@ client.feed(input)
 
 // After each frame:
 if (client.wanted) {
-  client.publish({
+  const error = client.publish({
     root: {
       key: "files",
       role: "listbox",
@@ -55,6 +55,7 @@ if (client.wanted) {
     },
     focus: "file:main.ts",
   })
+  if (error) logError(error)
 }
 
 // Before handing the terminal to another program, and before exiting:

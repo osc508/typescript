@@ -1,6 +1,6 @@
 {
   "name": "osc508",
-  "version": "0.1.0",
+  "version": "0.1.1",
   "description": "OSC 508 for TypeScript. Make terminal programs accessible.",
   "license": "MIT",
   "keywords": [

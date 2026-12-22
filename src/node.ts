@@ -1,4 +1,4 @@
-import type { Element, Priority, Tree } from "./element.ts"
+import type { Bounds, Element, Priority, Region, Tree } from "./element.ts"
 
 // Limits that hold whatever the terminal advertises (§13).
 const maxDepth = 64
@@ -6,11 +6,14 @@ const maxChildren = 2000
 const maxText = 1024
 const maxValue = 16 * 1024
 const maxCustomActions = 16
+/** The most columns or rows a terminal can have. */
+const maxCells = 65535
 
 const reasons = {
   "too-deep": "the tree is nested too deeply",
   "too-many-children": "an element has too many children",
   "too-many-nodes": "the tree has more nodes than the terminal takes",
+  /** @deprecated A second element with the same key is named after its place instead. */
   "duplicate-key": "two elements have the same key",
   "too-large": "the update is larger than the terminal takes",
 }
@@ -47,7 +50,7 @@ export interface Compiled {
   presentation: string
   region: string
   nodes: Map<number, string>
-  placed: Map<number, { key: string; actions: ReadonlySet<string>; custom: ReadonlySet<number> }>
+  placed: Map<number, { key: string; actions: ReadonlySet<string>; custom: ReadonlySet<number>; lines: boolean }>
 }
 
 /** Gives elements ids that stay the same for as long as their keys do. */
@@ -71,8 +74,10 @@ export class Compiler {
       if (depth > maxDepth) throw new TreeError("too-deep")
       if ((element.children?.length ?? 0) > maxChildren) throw new TreeError("too-many-children")
       if (used.size >= maxNodes) throw new TreeError("too-many-nodes")
-      const key = element.key || fallback
-      if (used.has(key)) throw new TreeError("duplicate-key")
+      let key = element.key || fallback
+      // A second element with a key is named after its place, so that the rest of the tree still gets through.
+      if (used.has(key)) key = fallback
+      while (used.has(key)) key += "\0"
       const id = this.#id(key)
       used.set(key, id)
       const children: number[] = []
@@ -91,7 +96,7 @@ export class Compiler {
       root,
       focus: (tree.focus && used.get(tree.focus)) || root,
       presentation: tree.presentation ?? "replace",
-      region: JSON.stringify(tree.region ?? null),
+      region: JSON.stringify(region(tree.region)),
       nodes: new Map(),
       placed: new Map(),
     }
@@ -115,6 +120,7 @@ export class Compiler {
         key,
         actions: new Set(element.actions),
         custom: new Set(custom.map((action) => action.id)),
+        lines: hasLines(element),
       })
     }
     this.#forget(used)
@@ -128,15 +134,19 @@ export class Compiler {
   }
 }
 
+/** Whether an element's value can have more than one line. */
+const hasLines = (element: Element) =>
+  element.multiline === true || element.role === "document" || element.role === "code" || element.role === "log"
+
 /** Copies an element, making it fit the limits (§13) and the rules on text (§12.1). Text that's too long is cut. */
 function wire(element: Element) {
   const text = (value?: string) => (value ? clean(value, maxText) : undefined)
   const flag = (value?: boolean) => value || undefined
-  const count = (value?: number) => (value && value > 0 ? Math.trunc(value) : undefined)
-  const lines =
-    element.multiline || element.role === "document" || element.role === "code" || element.role === "log" || false
+  const finite = (value?: number) => (Number.isFinite(value) ? value : undefined)
+  const count = (value?: number) => index(value) || undefined
   // A secret's value stays here, and so does how long it is (§12.3).
-  const value = element.value && !element.protected ? clean(element.value, maxValue, lines) : undefined
+  const value =
+    element.value !== undefined && !element.protected ? clean(element.value, maxValue, hasLines(element)) : undefined
   return {
     role: element.role,
     label: text(element.label),
@@ -157,25 +167,47 @@ function wire(element: Element) {
     multiline: flag(element.multiline),
     multiselectable: flag(element.multiselectable),
     readonly: flag(element.readonly),
-    num: element.num,
-    min: element.min,
-    max: element.max,
-    step: element.step,
+    num: finite(element.num),
+    min: finite(element.min),
+    max: finite(element.max),
+    step: finite(element.step),
     pos: count(element.pos),
     size: count(element.size),
     level: count(element.level),
     rows: count(element.rows),
     cols: count(element.cols),
-    row: element.row,
-    col: element.col,
+    row: index(element.row),
+    col: index(element.col),
     live: element.live,
     sel: element.protected ? undefined : selection(element, value ?? ""),
-    bounds: element.bounds,
+    bounds: element.bounds && cells(element.bounds),
   }
 }
 
+/** A whole number from 0, or undefined if it can't be one. */
+const index = (value?: number) =>
+  value !== undefined && Number.isFinite(value) && value >= 0 ? Math.trunc(value) : undefined
+
+/** The whole cells that bounds cover, without what's above or to the left of the screen (§7.5). */
+function cells(bounds: Bounds) {
+  if (!bounds.every(Number.isFinite)) return undefined
+  const [col, row, cols, rows] = bounds
+  const span = (start: number, length: number) => {
+    const from = Math.min(Math.max(Math.floor(start), 0), maxCells)
+    return [from, Math.min(Math.max(Math.ceil(start + length) - from, 0), maxCells)] as const
+  }
+  const [left, width] = span(col, cols)
+  const [top, height] = span(row, rows)
+  return [left, top, width, height]
+}
+
+function region(region?: Region) {
+  const rows = index(region?.rows)
+  return rows === undefined ? null : { rows, cursor: index(region?.cursor) }
+}
+
 function selection(element: Element, value: string) {
-  if (!element.selection) return undefined
+  if (!element.selection || !Number.isFinite(element.selection.anchor + element.selection.focus)) return undefined
   const length = codePointOffset(value, value.length)
   const clamp = (offset: number) => Math.min(Math.max(Math.trunc(offset), 0), length)
   return { anchor: clamp(element.selection.anchor), focus: clamp(element.selection.focus) }
@@ -208,6 +240,10 @@ export function clean(text: string, limit: number, lines = false) {
   while (cut > 0 && (bytes[cut]! & 0xc0) === 0x80) cut--
   return bytes.toString("utf8", 0, cut) + ellipsis
 }
+
+/** Text for the program to put in an element, without control characters that nobody could have typed into it. */
+export const typed = (text: string, lines: boolean) =>
+  text.replace(lines ? /[\x00-\x08\x0b-\x1f\x7f-\x9f]/g : /[\x00-\x1f\x7f-\x9f]/g, "")
 
 /** The whole tree, as an update that stands on its own. */
 export function fullUpdate(tree: Compiled, name: string, seq: number): Update {

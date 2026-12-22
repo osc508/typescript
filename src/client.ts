@@ -1,5 +1,5 @@
 import type { Action, Priority, Tree } from "./element.ts"
-import { changes, Compiler, encode, encodeAnnouncement, fullUpdate, TreeError, type Compiled } from "./node.ts"
+import { changes, Compiler, encode, encodeAnnouncement, fullUpdate, TreeError, typed, type Compiled } from "./node.ts"
 import {
   disable,
   enable,
@@ -60,8 +60,12 @@ export class Client {
   readonly #compiler = new Compiler()
   /** What the terminal has said about the protocol. */
   #support: "not-asked" | "asked" | "yes" | "no" = "not-asked"
-  readonly #decided = Promise.withResolvers<void>()
-  #draining?: () => void
+  /** Whether the terminal only seemed to say no, by answering a fence first. */
+  #assumed = false
+  /** What to call for each answer to a fence that's still to come, oldest first. */
+  #fences: (() => void)[] = []
+  /** The same fences, and the framework's own. */
+  readonly #unanswered = new Set<Promise<void>>()
   /** The start of a sequence that the input hasn't finished yet. */
   #partial = ""
   #suspended = false
@@ -88,9 +92,7 @@ export class Client {
   start() {
     if (this.#support !== "not-asked" || this.#closed) return
     this.#support = "asked"
-    const refuse = () => this.#decide("no")
-    if (this.#options.fence) void this.#options.fence(query).then(refuse, refuse)
-    else this.#options.write(query + fence)
+    void this.#fence(query).then(() => this.#decide("no"))
   }
 
   /**
@@ -132,12 +134,22 @@ export class Client {
     if (isDeviceAttributes(sequence)) {
       // With a fence, the framework says when its own request has been answered.
       if (this.#options.fence) return
-      if (this.#draining) this.#draining()
-      else this.#decide("no")
+      this.#fences.shift()?.()
+      if (this.#support === "asked") this.#assumed = true
+      this.#decide("no")
       return
     }
     const report = modeReport(sequence)
-    if (report !== undefined) return this.#decide(report === 1 || report === 2 ? "yes" : "no")
+    if (report !== undefined) {
+      const supported = report === 1 || report === 2
+      if (supported && this.#support === "no" && this.#assumed) {
+        // The answer that seemed to mean no was to someone else's question, so the one to this client's is to come.
+        this.#support = "asked"
+        if (!this.#options.fence) void this.#expect()
+      }
+      this.#assumed = false
+      return this.#decide(supported ? "yes" : "no")
+    }
     if (this.#support !== "yes" || this.#closed || this.#suspended) return
     const event = fromSequence(sequence)
     switch (event?.kind) {
@@ -160,7 +172,9 @@ export class Client {
         const { node, action } = event
         const placed = this.#sent?.placed.get(node)
         const listed = action.name === "custom" ? placed?.custom.has(action.customId) : placed?.actions.has(action.name)
-        if (placed && listed) this.#options.onAction?.({ key: placed.key, ...action })
+        if (!placed || !listed) return
+        if (action.name === "set_value" && action.value !== undefined) action.value = typed(action.value, placed.lines)
+        this.#options.onAction?.({ key: placed.key, ...action })
       }
     }
   }
@@ -169,7 +183,6 @@ export class Client {
   #decide(answer: "yes" | "no") {
     if (this.#support !== "asked") return
     this.#support = answer
-    this.#decided.resolve()
     if (answer === "yes" && !this.#suspended && !this.#closed) this.#enable()
   }
 
@@ -186,10 +199,20 @@ export class Client {
   /**
    * Sends what has changed since the last tree. It does nothing if nothing has, or if no one wants trees.
    *
-   * @throws {@link TreeError} if the tree can't be sent. The terminal still has the last one that could.
+   * If the tree can't be sent, it returns the reason, and the terminal still has the last one that could. It doesn't
+   * throw it, because that would stop the program only for the people whose assistive technology reads the tree.
    */
-  publish(tree: Tree) {
+  publish(tree: Tree): TreeError | undefined {
     if (!this.#wanted) return
+    try {
+      this.#publish(tree)
+    } catch (error) {
+      if (error instanceof TreeError) return error
+      throw error
+    }
+  }
+
+  #publish(tree: Tree) {
     const next = this.#compiler.compile(tree, this.#limits.nodes)
     const diff = this.#sent && changes(this.#sent, next, this.#seq + 1)
     if (this.#sent && !diff) return
@@ -224,9 +247,10 @@ export class Client {
    * {@link feed} until it does (§6.6).
    */
   async suspend() {
-    if (this.#suspended || this.#closed) return
+    const running = !this.#suspended && !this.#closed
     this.#suspended = true
-    await this.#end()
+    if (running) this.#end()
+    await this.#drain()
   }
 
   /** Starts a session again after {@link suspend}. */
@@ -241,9 +265,10 @@ export class Client {
    * input to {@link feed} until it resolves (§6.6).
    */
   async close() {
-    if (this.#closed) return
+    const running = !this.#suspended && !this.#closed
     this.#closed = true
-    if (!this.#suspended) await this.#end()
+    if (running) this.#end()
+    await this.#drain()
   }
 
   #enable() {
@@ -251,34 +276,49 @@ export class Client {
     this.#options.write(enable(actions, actions && this.#options.textActions === true))
   }
 
-  /** Resets the mode, forgets the session, because the terminal does too, and drains the terminal's last messages. */
-  async #end() {
+  /** Resets the mode, and forgets the session, because the terminal does too. */
+  #end() {
     this.#wanted = false
     this.#sent = undefined
     this.#limits = minimumCapabilities
     this.#sinceFull = 0
     this.#resyncs = 0
-    if (this.#support === "yes") this.#options.write(disable)
-    await this.#drain()
+    if (this.#support !== "yes") return
+    this.#options.write(disable)
+    void this.#fence("")
+  }
+
+  /** Asks `question` and then something that every terminal answers. Resolves once it has. */
+  #fence(question: string): Promise<void> {
+    if (this.#options.fence) return this.#track(this.#options.fence(question))
+    const answered = this.#expect()
+    this.#options.write(question + fence)
+    return answered
+  }
+
+  /** Resolves on the first answer to a fence that isn't an earlier one's. */
+  #expect(): Promise<void> {
+    return this.#track(new Promise<void>((resolve) => this.#fences.push(resolve)))
+  }
+
+  #track(answer: Promise<unknown>): Promise<void> {
+    const forget = () => void this.#unanswered.delete(answered)
+    const answered: Promise<void> = answer.then(forget, forget)
+    this.#unanswered.add(answered)
+    return answered
   }
 
   /**
-   * Waits until the terminal has sent everything it's going to send for the session that has just ended, so that none of
-   * it reaches whatever reads the terminal next (§6.6). If the query hasn't been answered yet, it waits for that answer
-   * instead.
+   * Waits until the terminal has answered every fence, and so has sent everything it's going to send, so that none of it
+   * reaches whatever reads the terminal next (§6.6).
    */
   async #drain() {
-    let done: Promise<unknown>
-    if (this.#support === "asked") done = this.#decided.promise
-    else if (this.#support !== "yes") return
-    else if (this.#options.fence) done = this.#options.fence("").catch(() => undefined)
-    else {
-      done = new Promise<void>((resolve) => (this.#draining = resolve))
-      this.#options.write(fence)
-    }
+    if (this.#unanswered.size === 0) return
     let timer: ReturnType<typeof setTimeout> | undefined
-    await Promise.race([done, new Promise((resolve) => (timer = setTimeout(resolve, drainTimeout)))])
+    const timeout = new Promise((resolve) => (timer = setTimeout(resolve, drainTimeout)))
+    await Promise.race([Promise.all(this.#unanswered), timeout])
     clearTimeout(timer)
-    this.#draining = undefined
+    this.#unanswered.clear()
+    this.#fences = []
   }
 }

@@ -117,7 +117,8 @@ export interface Element {
   /**
    * Names the element, and has to be the same from one tree to the next for the terminal to see it as the same
    * element. Use something that belongs to the thing shown, such as a file's path, rather than its row. Keys are
-   * unique in the whole tree. An element with no key is named after its parent and its place in it.
+   * unique in the whole tree. An element with no key is named after its parent and its place in it, and so is one whose
+   * key is already taken.
    */
   key?: string
   role: Role
@@ -205,6 +206,9 @@ export type ActionDetail =
   | { name: Exclude<ActionName, "custom" | "set_value" | "set_selection"> }
   /** `customId` is the id of one of the element's `customActions`. */
   | { name: "custom"; customId: number }
-  /** `value` or `num` is there, depending on the element. */
+  /**
+   * `value` or `num` is there, depending on the element. `value` has no control characters, except for line breaks and
+   * tabs if the element is multiline.
+   */
   | { name: "set_value"; value?: string; num?: number }
   | { name: "set_selection"; selection: Selection }
