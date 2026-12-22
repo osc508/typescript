@@ -5,7 +5,7 @@
   ],
   "tsconfig": "tsconfig.build.json",
   "out": "_site",
-  "name": "osc508 for TypeScript",
+  "name": "OSC 508 for TypeScript",
   "includeVersion": true,
   "customCss": "docs/docs.css",
   "titleLink": "/",
