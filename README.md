@@ -106,20 +106,3 @@ cleanup.
 `suspend` and `close` wait for the terminal's last messages. That's usually
 instant, but can take up to a second. Keep passing input to `client.feed` until
 they've finished.
-
-## Bun and Node
-
-The package has JavaScript for Node 22 and later, and types. Bun runs the
-TypeScript sources as they are. In a checkout, build the JavaScript into `dist`
-first:
-
-```
-bun run build
-```
-
-## Tests
-
-```
-bun test
-bun run typecheck
-```
