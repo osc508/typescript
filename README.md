@@ -57,7 +57,7 @@ await client.suspend() // then client.resume()
 await client.close()
 ```
 
-## The terminal
+## Hearing the terminal
 
 Everything travels in-band: `InBand` uses escape sequences on the terminal
 itself. Give it a `write` that keeps each call whole among the program's own
@@ -68,8 +68,15 @@ sends a query followed by the framework's own request and resolves on its
 answer (OpenTUI's `renderer.fenceTerminal`). Without one,
 `skipDeviceAttributes` decides support by timeout alone.
 
-`suspend` and `close` read the terminal's last replies before they resolve, so
-nothing meant for the program reaches the shell (§6.6).
+## Suspending and exiting
+
+Call `suspend` before handing the terminal to another program, such as an editor,
+and `resume` afterwards. Call `close` before exiting. `suspend` and `close` read
+the terminal's last replies before they resolve, for up to a second, so keep
+passing input on until they do. Then nothing meant for the program reaches the
+shell (§6.6).
+
+## Testing a program
 
 `format` writes a tree out for snapshot tests (§11.5). Nothing in the library
 logs what a tree says.

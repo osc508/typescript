@@ -1,0 +1,19 @@
+{
+  "$schema": "https://typedoc.org/schema.json",
+  "entryPoints": [
+    "src/index.ts"
+  ],
+  "tsconfig": "tsconfig.build.json",
+  "out": "_site",
+  "name": "osc508 for TypeScript",
+  "includeVersion": true,
+  "customCss": "docs/docs.css",
+  "titleLink": "/",
+  "navigationLinks": {
+    "Spec": "/spec/",
+    "Rust": "/rust/",
+    "Go": "/go/",
+    "GitHub": "https://github.com/osc508/typescript"
+  },
+  "favicon": "https://osc508.github.io/assets/tab-icon.svg"
+}

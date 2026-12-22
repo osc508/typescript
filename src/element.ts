@@ -72,9 +72,24 @@ export const numericActions = [
   "show_context_menu",
   "dismiss",
   "custom",
-] as const
+] as const satisfies readonly ActionName[]
 
-export type ActionName = (typeof numericActions)[number] | "set_value" | "set_selection"
+/** Something that can be done to an element (§9.1). */
+export type ActionName =
+  | "click"
+  | "focus"
+  | "expand"
+  | "collapse"
+  | "increment"
+  | "decrement"
+  | "scroll_into_view"
+  | "scroll_up"
+  | "scroll_down"
+  | "show_context_menu"
+  | "dismiss"
+  | "custom"
+  | "set_value"
+  | "set_selection"
 
 /** How changes to an element are announced (§7.4). */
 export type Live = "off" | "polite" | "assertive"
