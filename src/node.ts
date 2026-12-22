@@ -1,4 +1,4 @@
-import type { Element, Tree } from "./element.ts"
+import type { Element, Priority, Tree } from "./element.ts"
 
 // Limits that hold whatever the terminal advertises (§13).
 const maxDepth = 64
@@ -7,11 +7,27 @@ const maxText = 1024
 const maxValue = 16 * 1024
 const maxCustomActions = 16
 
+const reasons = {
+  "too-deep": "the tree is nested too deeply",
+  "too-many-children": "an element has too many children",
+  "too-many-nodes": "the tree has more nodes than the terminal takes",
+  "duplicate-key": "two elements have the same key",
+  "too-large": "the update is larger than the terminal takes",
+}
+
 /**
  * Why a tree can't be sent. These are bugs in the program: the terminal would turn the tree down too, and it still has
  * the last one that could be sent.
  */
-export type Problem = "too-deep" | "too-many-children" | "too-many-nodes" | "too-large"
+export class TreeError extends Error {
+  override readonly name = "TreeError"
+  readonly code: keyof typeof reasons
+
+  constructor(code: keyof typeof reasons) {
+    super(`osc508: ${reasons[code]}`)
+    this.code = code
+  }
+}
 
 interface Update {
   seq: number
@@ -47,29 +63,25 @@ export class Compiler {
     return this.#next
   }
 
-  compile(tree: Tree): Compiled | Problem {
+  compile(tree: Tree, maxNodes: number): Compiled {
     // Ids first, because relationships can point forwards.
     const all: { element: Element; id: number; key: string; children: number[] }[] = []
     const used = new Map<string, number>()
-    const place = (element: Element, fallback: string, depth: number): number | Problem => {
-      if (depth > maxDepth) return "too-deep"
-      if ((element.children?.length ?? 0) > maxChildren) return "too-many-children"
-      const base = element.key || fallback
-      let key = base
-      for (let n = 2; used.has(key); n++) key = `${base}\0${n}`
+    const place = (element: Element, fallback: string, depth: number): number => {
+      if (depth > maxDepth) throw new TreeError("too-deep")
+      if ((element.children?.length ?? 0) > maxChildren) throw new TreeError("too-many-children")
+      if (used.size >= maxNodes) throw new TreeError("too-many-nodes")
+      const key = element.key || fallback
+      if (used.has(key)) throw new TreeError("duplicate-key")
       const id = this.#id(key)
       used.set(key, id)
       const children: number[] = []
       all.push({ element, id, key, children })
-      for (const [index, child] of (element.children ?? []).entries()) {
-        const placed = place(child, `${key}\0/${index}`, depth + 1)
-        if (typeof placed === "string") return placed
-        children.push(placed)
-      }
+      for (const [index, child] of (element.children ?? []).entries())
+        children.push(place(child, `${key}\0/${index}`, depth + 1))
       return id
     }
     const root = place(tree.root, "\0root", 1)
-    if (typeof root === "string") return root
 
     const related = (keys?: readonly string[]) => {
       const ids = (keys ?? []).flatMap((key) => used.get(key) ?? [])
@@ -233,6 +245,6 @@ export function encode(update: Update) {
   return `${fields}${region === undefined ? "" : `,"region":${region}`}${nodes.length > 0 ? `,"nodes":[${nodes.join(",")}]` : ""}}`
 }
 
-export function encodeAnnouncement(text: string, priority: "polite" | "assertive") {
+export function encodeAnnouncement(text: string, priority: Priority) {
   return JSON.stringify({ text: clean(text, maxText), priority })
 }

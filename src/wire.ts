@@ -1,5 +1,51 @@
 import { numericActions, type ActionDetail } from "./element.ts"
-import { capabilities, type Message, type TerminalEvent } from "./transport.ts"
+
+/** Asks whether the terminal supports the protocol (§6.1). */
+export const query = "\x1b[?2508$p"
+
+/**
+ * A question every terminal answers, so that no answer to the one before it means no (§6.1), and its answer to this one
+ * comes last (§6.6).
+ */
+export const fence = "\x1b[c"
+
+/** Ends a session. */
+export const disable = "\x1b[?2508l"
+
+/** Starts a session. The action modes are reset by the first, so they come after it (§6.2). */
+export const enable = (actions: boolean, textActions: boolean) =>
+  "\x1b[?2508h" + (actions ? "\x1b[?2509h" : "") + (textActions ? "\x1b[?2510h" : "")
+
+/** The longest input sequence worth keeping: a set_value with the longest value there can be, escaped and in base64. */
+export const maxInbound = (6 * 16 * 1024 * 4) / 3 + 256
+
+/** What the terminal can take (§5.1). */
+export interface Capabilities {
+  /** The largest single escape sequence, in bytes. */
+  chunk: number
+  /** The largest message, in bytes of JSON. */
+  message: number
+  /** The most nodes in a tree. */
+  nodes: number
+}
+
+/** What every terminal has to accept. */
+export const minimumCapabilities: Capabilities = { chunk: 4 * 1024, message: 256 * 1024, nodes: 2000 }
+
+/** Converts the numbers on the wire, keeping the minimum for anything the terminal sent less of. */
+const capabilities = (chunkKiB: number, messageKiB: number, nodes: number): Capabilities => ({
+  chunk: Math.max(minimumCapabilities.chunk, chunkKiB * 1024),
+  message: Math.max(minimumCapabilities.message, messageKiB * 1024),
+  nodes: Math.max(minimumCapabilities.nodes, nodes),
+})
+
+/** One of the terminal's messages (§5, §9.3). */
+export type TerminalEvent =
+  | { kind: "capabilities"; capabilities: Capabilities }
+  /** `resync` means the terminal rejected an update, rather than a consumer starting to want trees (§5). */
+  | { kind: "demand"; resync: boolean }
+  | { kind: "idle" }
+  | { kind: "action"; node: number; action: ActionDetail }
 
 type Fields = Record<string, unknown>
 
@@ -10,7 +56,7 @@ const number = (value: unknown) => (typeof value === "number" && Number.isFinite
 const isActionName = (value: unknown): value is (typeof numericActions)[number] =>
   (numericActions as readonly unknown[]).includes(value)
 
-export function parseObject(text: string): Fields | undefined {
+function parseObject(text: string): Fields | undefined {
   try {
     const value: unknown = JSON.parse(text)
     return isFields(value) ? value : undefined
@@ -20,7 +66,7 @@ export function parseObject(text: string): Fields | undefined {
 }
 
 /** Reads an action by name, with what goes with it (§9). */
-export function actionDetail(name: unknown, data: unknown): ActionDetail | undefined {
+function actionDetail(name: unknown, data: unknown): ActionDetail | undefined {
   const fields = isFields(data) ? data : {}
   if (name === "set_value") {
     if (typeof fields.value === "string") return { name, value: fields.value }
@@ -33,27 +79,15 @@ export function actionDetail(name: unknown, data: unknown): ActionDetail | undef
     return anchor === undefined || focus === undefined ? undefined : { name, selection: { anchor, focus } }
   }
   if (name === "custom") {
-    const id = number(fields.id)
-    return id === undefined ? undefined : { name, id }
+    const customId = number(fields.customId)
+    return customId === undefined ? undefined : { name, customId }
   }
   return isActionName(name) && name !== "custom" ? { name } : undefined
 }
 
 /** A message as escape sequences no longer than `chunk` bytes (§3.3). `group` is different for each message. */
-export function toSequences(message: Message, group: number, chunk: number, textActions: boolean): string[] {
-  switch (message.kind) {
-    case "enable":
-      // The action modes are reset by the first, so they come after it.
-      return [
-        "\x1b[?2508h" + (message.actions ? "\x1b[?2509h" : "") + (message.actions && textActions ? "\x1b[?2510h" : ""),
-      ]
-    case "disable":
-      return ["\x1b[?2508l"]
-    case "clear":
-      return ["\x1b]508;t=clear\x1b\\"]
-  }
-  const params = `t=${message.kind}${message.kind === "update" && message.full ? ":f=1" : ""}`
-  const payload = Buffer.from(message.json).toString("base64").replace(/=+$/, "")
+export function toSequences(params: string, json: string, group: number, chunk: number): string[] {
+  const payload = Buffer.from(json).toString("base64").replace(/=+$/, "")
   const wrap = (extra: string, data: string) => `\x1b]508;${params}${extra};${data}\x1b\\`
   if (wrap("", payload).length <= chunk) return [wrap("", payload)]
   const room = chunk - wrap(`:i=${group}:n=99999:m=1`, "").length
@@ -71,6 +105,10 @@ export function modeReport(sequence: string) {
 
 export const isDeviceAttributes = (sequence: string) => /^\x1b\[\?[\d;]*c$/.test(sequence)
 
+/** Whether a sequence is the protocol's, whatever revision it's from. */
+export const isOwn = (sequence: string) =>
+  modeReport(sequence) !== undefined || /^\x1b(?:\[\?508;[\d;]*y$|\]508;)/.test(sequence)
+
 /** Reads one of the terminal's messages (§5, §9.3). */
 export function fromSequence(sequence: string): TerminalEvent | undefined {
   if (sequence.startsWith("\x1b]508;")) return textAction(sequence)
@@ -78,11 +116,11 @@ export function fromSequence(sequence: string): TerminalEvent | undefined {
   if (!match) return undefined
   const [kind, ...p] = match[1]!.split(";").map(Number)
   if (kind === 1 && p.length >= 5)
-    return { kind: "capabilities", capabilities: capabilities(p[0]!, p[1]!, p[2]!, p[3]!, p[4]!) }
+    return { kind: "capabilities", capabilities: capabilities(p[1]!, p[2]!, p[3]!) }
   if (kind === 2) return { kind: "demand", resync: p[0] === 1 }
   if (kind === 3) return { kind: "idle" }
   if (kind !== 4 || p.length < 3) return undefined
-  const action = actionDetail(numericActions[p[2]! - 1], { id: p[3] })
+  const action = actionDetail(numericActions[p[2]! - 1], { customId: p[3] })
   return action && { kind: "action", node: p[0]! * 65536 + p[1]!, action }
 }
 

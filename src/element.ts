@@ -94,6 +94,9 @@ export type ActionName =
 /** How changes to an element are announced (§7.4). */
 export type Live = "off" | "polite" | "assertive"
 
+/** How soon an announcement is spoken: once the screen reader has finished speaking, or right away. */
+export type Priority = "polite" | "assertive"
+
 /** An action of the program's own (§9.2). `id` is 1 to 65535. */
 export interface CustomAction {
   id: number
@@ -114,8 +117,7 @@ export interface Element {
   /**
    * Names the element, and has to be the same from one tree to the next for the terminal to see it as the same
    * element. Use something that belongs to the thing shown, such as a file's path, rather than its row. Keys are
-   * unique in the whole tree; a repeated one gets a suffix. An element with no key is named after its parent and its
-   * place in it.
+   * unique in the whole tree. An element with no key is named after its parent and its place in it.
    */
   key?: string
   role: Role
@@ -179,13 +181,16 @@ export interface Region {
   cursor?: number
 }
 
+/** Whether a tree stands in for the terminal's text or adds to it (§11.3). */
+export type Presentation = "replace" | "supplement"
+
 /** A program's whole interface, as it is on screen now. */
 export interface Tree {
   root: Element
   /** The key of the element the user's attention is on. Left out, or missing from the tree, means the root. */
   focus?: string
-  /** Whether the tree stands in for the terminal's text or adds to it (§11.3). `replace` if left out. */
-  presentation?: "replace" | "supplement"
+  /** `replace` if left out. */
+  presentation?: Presentation
   /** Left out for fullscreen programs. */
   region?: Region
 }
@@ -198,7 +203,8 @@ export type Action = {
 
 export type ActionDetail =
   | { name: Exclude<ActionName, "custom" | "set_value" | "set_selection"> }
-  | { name: "custom"; id: number }
+  /** `customId` is the id of one of the element's `customActions`. */
+  | { name: "custom"; customId: number }
   /** `value` or `num` is there, depending on the element. */
   | { name: "set_value"; value?: string; num?: number }
   | { name: "set_selection"; selection: Selection }

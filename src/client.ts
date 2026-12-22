@@ -1,178 +1,283 @@
-import type { Action, Tree } from "./element.ts"
-import { changes, Compiler, encode, encodeAnnouncement, fullUpdate, type Compiled, type Problem } from "./node.ts"
+import type { Action, Priority, Tree } from "./element.ts"
+import { changes, Compiler, encode, encodeAnnouncement, fullUpdate, TreeError, type Compiled } from "./node.ts"
 import {
+  disable,
+  enable,
+  fence,
+  fromSequence,
+  isDeviceAttributes,
+  isOwn,
+  maxInbound,
   minimumCapabilities,
-  type Capabilities,
-  type Connection,
-  type TerminalEvent,
-  type Transport,
-} from "./transport.ts"
+  modeReport,
+  query,
+  toSequences,
+} from "./wire.ts"
 
 /**
- * How many times a terminal can lose its place among incremental updates before the rest of the session is full ones
+ * How many times the terminal can lose its place among incremental updates before the rest of the session is full ones
  * (§8.4).
  */
 const resyncsBeforeFull = 3
 
+/** How long to wait for the terminal to answer the fence sent when a session ends, in milliseconds (§6.6). */
+const drainTimeout = 1000
+
 export interface Options {
   /** The program's display name. */
   name: string
-  transport: Transport
-  /** Called when a terminal starts wanting trees, or needs a whole one again. Draw a frame and publish its tree. */
+  /**
+   * Writes to the terminal. Each call is one or more whole sequences, at most 4 KiB unless the terminal takes more, and
+   * has to stay whole among the program's own output. Other output can go between calls.
+   */
+  write: (data: string) => void
+  /**
+   * Called when the terminal starts wanting trees, or needs a whole one again. Draw a frame and publish its tree. It's
+   * called from {@link Client.feed}.
+   */
   onDemand?: () => void
-  /** Called when a consumer acts on an element. Without it, terminals aren't told that actions are welcome. */
+  /**
+   * Called when a consumer acts on an element, from {@link Client.feed}. Without it, the terminal isn't told that
+   * actions are welcome.
+   */
   onAction?: (action: Action) => void
+  /**
+   * The program's input parser skips OSC sequences it doesn't know. If not, text actions aren't asked for (§9.3).
+   */
+  textActions?: boolean
+  /**
+   * For frameworks that ask for device attributes themselves, and would take an answer meant for this: writes `query`,
+   * which may be empty, followed by the framework's own device attributes request, and resolves once the terminal has
+   * answered it. Answers to `query` come first, as terminals answer in order (§6.1, §6.6).
+   */
+  fence?: (query: string) => Promise<unknown>
 }
 
-interface Session {
-  limits: Capabilities
-  wanted: boolean
-  /** The tree the terminal has, or undefined if it needs a full one. */
-  sent?: Compiled
-  seq: number
-  /** Incremental updates since the last full one. */
-  sinceFull: number
-  resyncs: number
-}
-
-const newSession = (): Session => ({ limits: minimumCapabilities, wanted: false, seq: 0, sinceFull: 0, resyncs: 0 })
-
-/** A program's side of the protocol. Several terminals can read the same tree, each in a session of its own. */
+/** A program's side of a session. */
 export class Client {
   readonly #options: Options
-  readonly #sessions = new Map<Connection, Session>()
   readonly #compiler = new Compiler()
+  /** What the terminal has said about the protocol. */
+  #support: "not-asked" | "asked" | "yes" | "no" = "not-asked"
+  readonly #decided = Promise.withResolvers<void>()
+  #draining?: () => void
+  /** The start of a sequence that the input hasn't finished yet. */
+  #partial = ""
   #suspended = false
   #closed = false
+  #limits = minimumCapabilities
+  #wanted = false
+  /** The tree the terminal has, or undefined if it needs a full one. */
+  #sent?: Compiled
+  #seq = 0
+  /** The last message's (§3.3). */
+  #group = 0
+  /** Incremental updates since the last full one. */
+  #sinceFull = 0
+  #resyncs = 0
 
   constructor(options: Options) {
     this.#options = options
   }
 
-  /** Begins looking for a terminal. */
+  /**
+   * Asks the terminal whether it supports the protocol. The answer comes in through {@link feed}, and starts the
+   * session.
+   */
   start() {
-    this.#options.transport.start({
-      connected: (connection) => {
-        if (this.#closed) return
-        this.#sessions.set(connection, newSession())
-        if (!this.#suspended) this.#enable(connection)
-      },
-      received: (connection, event) => this.#received(connection, event),
-      disconnected: (connection) => void this.#sessions.delete(connection),
-    })
+    if (this.#support !== "not-asked" || this.#closed) return
+    this.#support = "asked"
+    const refuse = () => this.#decide("no")
+    if (this.#options.fence) void this.#options.fence(query).then(refuse, refuse)
+    else this.#options.write(query + fence)
+  }
+
+  /**
+   * Takes the program's input, which can be split anywhere, and looks for the terminal's messages in it. It returns
+   * whether the input was nothing but whole messages of the protocol's, so that a program that passes one sequence at a
+   * time can drop those. Others are safe to skip.
+   */
+  feed(input: string): boolean {
+    const text = this.#partial + input
+    const sequences: string[] = []
+    // How far the new input is the protocol's own.
+    let covered = this.#partial.length
+    let at = 0
+    this.#partial = ""
+    while (true) {
+      const next = text.slice(at).search(/\x1b[[\]]|\x1b$/)
+      if (next < 0) break
+      at += next
+      const rest = text.slice(at)
+      const whole = /^(?:\x1b\[[\x20-\x3f]*[^\x20-\x3f]|\x1b\][^\x07\x1b]*(?:\x07|\x1b\\|\x1b(?=[^\\])))/.exec(rest)?.[0]
+      if (!whole) {
+        if (rest.length <= maxInbound) this.#partial = rest
+        break
+      }
+      if (whole.endsWith("\x1b")) {
+        // An escape cuts a sequence short, and may start the next.
+        at += whole.length - 1
+        continue
+      }
+      if (at === covered && isOwn(whole)) covered += whole.length
+      at += whole.length
+      sequences.push(whole)
+    }
+    for (const sequence of sequences) this.#receive(sequence)
+    return input.length > 0 && covered === text.length
+  }
+
+  #receive(sequence: string) {
+    if (isDeviceAttributes(sequence)) {
+      // With a fence, the framework says when its own request has been answered.
+      if (this.#options.fence) return
+      if (this.#draining) this.#draining()
+      else this.#decide("no")
+      return
+    }
+    const report = modeReport(sequence)
+    if (report !== undefined) return this.#decide(report === 1 || report === 2 ? "yes" : "no")
+    if (this.#support !== "yes" || this.#closed || this.#suspended) return
+    const event = fromSequence(sequence)
+    switch (event?.kind) {
+      case "capabilities":
+        this.#limits = event.capabilities
+        return
+      case "demand":
+        // Only a terminal that rejected an incremental update counts against them, not a consumer attaching (§8.4).
+        if (event.resync && this.#wanted && this.#sinceFull > 0) this.#resyncs += 1
+        this.#sent = undefined
+        this.#wanted = true
+        this.#options.onDemand?.()
+        return
+      case "idle":
+        this.#wanted = false
+        this.#sent = undefined
+        return
+      case "action": {
+        // Terminals aren't meant to send actions the element didn't list, so one that does isn't listened to.
+        const { node, action } = event
+        const placed = this.#sent?.placed.get(node)
+        const listed = action.name === "custom" ? placed?.custom.has(action.customId) : placed?.actions.has(action.name)
+        if (placed && listed) this.#options.onAction?.({ key: placed.key, ...action })
+      }
+    }
+  }
+
+  /** Takes the answer to the query, and starts the session if it's yes. */
+  #decide(answer: "yes" | "no") {
+    if (this.#support !== "asked") return
+    this.#support = answer
+    this.#decided.resolve()
+    if (answer === "yes" && !this.#suspended && !this.#closed) this.#enable()
+  }
+
+  /** Whether the terminal supports the protocol, or undefined if it hasn't answered yet. */
+  get supported(): boolean | undefined {
+    return this.#support === "yes" ? true : this.#support === "no" ? false : undefined
   }
 
   /** Whether anything is reading trees. It's cheap, so check it before building one. */
-  get wanted() {
-    for (const session of this.#sessions.values()) if (session.wanted) return true
-    return false
+  get wanted(): boolean {
+    return this.#wanted
   }
 
   /**
-   * Sends what has changed since the last tree. It does nothing if nothing has, or if no one wants trees. A result
-   * means the tree couldn't be sent.
+   * Sends what has changed since the last tree. It does nothing if nothing has, or if no one wants trees.
+   *
+   * @throws {@link TreeError} if the tree can't be sent. The terminal still has the last one that could.
    */
-  publish(tree: Tree): Problem | undefined {
-    if (!this.wanted) return undefined
-    const next = this.#compiler.compile(tree)
-    if (typeof next === "string") return next
-    let problem: Problem | undefined
-    for (const [connection, session] of this.#sessions)
-      if (session.wanted) problem = this.#send(connection, session, next) ?? problem
-    return problem
-  }
-
-  #send(connection: Connection, session: Session, next: Compiled): Problem | undefined {
-    if (next.nodes.size > session.limits.nodes) return "too-many-nodes"
-    const diff = session.sent && changes(session.sent, next, session.seq + 1)
-    if (session.sent && !diff) return undefined
+  publish(tree: Tree) {
+    if (!this.#wanted) return
+    const next = this.#compiler.compile(tree, this.#limits.nodes)
+    const diff = this.#sent && changes(this.#sent, next, this.#seq + 1)
+    if (this.#sent && !diff) return
     const update =
-      diff && session.resyncs < resyncsBeforeFull && diff.nodes.length < next.nodes.size
+      diff && this.#resyncs < resyncsBeforeFull && diff.nodes.length < next.nodes.size
         ? diff
-        : fullUpdate(next, this.#options.name, session.seq + 1)
+        : fullUpdate(next, this.#options.name, this.#seq + 1)
     const json = encode(update)
-    if (Buffer.byteLength(json) > session.limits.message) return "too-large"
-    const full = update.full ?? false
-    if (!connection.send({ kind: "update", json, full })) return undefined
-    session.seq += 1
-    session.sent = next
-    session.sinceFull = full ? 0 : session.sinceFull + 1
-    return undefined
+    if (Buffer.byteLength(json) > this.#limits.message) throw new TreeError("too-large")
+    this.#send(update.full ? "t=update:f=1" : "t=update", json)
+    this.#seq += 1
+    this.#sent = next
+    this.#sinceFull = update.full ? 0 : this.#sinceFull + 1
   }
 
   /**
-   * Asks for something to be said that isn't on screen as an element, such as "Copied to clipboard". Where it is on
-   * screen, use a `status` element.
+   * Asks for something to be said that isn't on screen as an element, such as "Copied to clipboard" (§4). Where it is
+   * on screen, use a `status` element. It does nothing if no one wants trees.
    */
-  announce(text: string, priority: "polite" | "assertive" = "polite") {
-    const json = encodeAnnouncement(text, priority)
-    for (const [connection, session] of this.#sessions) if (session.wanted) connection.send({ kind: "announce", json })
+  announce(text: string, priority: Priority = "polite") {
+    if (this.#wanted) this.#send("t=announce", encodeAnnouncement(text, priority))
+  }
+
+  #send(params: string, json: string) {
+    this.#group = (this.#group + 1) % 0x80000000
+    for (const sequence of toSequences(params, json, this.#group, this.#limits.chunk)) this.#options.write(sequence)
   }
 
   /**
-   * Ends the session before the program hands the terminal to another, such as an editor, or stops itself (§6.4). Wait
-   * for it before letting go of the terminal's input, so that nothing meant for this program reaches the next.
+   * Ends the session before the program hands the terminal to another, such as an editor, or stops itself (§6.4). It
+   * resolves once the terminal has sent its last messages for the session, or after a second, so keep passing input to
+   * {@link feed} until it does (§6.6).
    */
   async suspend() {
     if (this.#suspended || this.#closed) return
     this.#suspended = true
-    await this.#disable()
+    await this.#end()
   }
 
   /** Starts a session again after {@link suspend}. */
   resume() {
     if (!this.#suspended || this.#closed) return
     this.#suspended = false
-    for (const connection of this.#sessions.keys()) this.#enable(connection)
+    if (this.#support === "yes") this.#enable()
   }
 
-  /** Ends the session. Wait for it before letting go of the terminal's input. */
+  /**
+   * Ends the session. Like {@link suspend}, it waits up to a second for the terminal's last messages, so keep passing
+   * input to {@link feed} until it resolves (§6.6).
+   */
   async close() {
     if (this.#closed) return
     this.#closed = true
-    if (!this.#suspended) await this.#disable()
-    this.#sessions.clear()
-    await this.#options.transport.close()
+    if (!this.#suspended) await this.#end()
   }
 
-  #enable(connection: Connection) {
-    connection.send({ kind: "enable", actions: this.#options.onAction !== undefined })
+  #enable() {
+    const actions = this.#options.onAction !== undefined
+    this.#options.write(enable(actions, actions && this.#options.textActions === true))
   }
 
-  async #disable() {
-    const connections = [...this.#sessions.keys()]
-    for (const connection of connections) {
-      this.#sessions.set(connection, newSession())
-      connection.send({ kind: "disable" })
+  /** Resets the mode, forgets the session, because the terminal does too, and drains the terminal's last messages. */
+  async #end() {
+    this.#wanted = false
+    this.#sent = undefined
+    this.#limits = minimumCapabilities
+    this.#sinceFull = 0
+    this.#resyncs = 0
+    if (this.#support === "yes") this.#options.write(disable)
+    await this.#drain()
+  }
+
+  /**
+   * Waits until the terminal has sent everything it's going to send for the session that has just ended, so that none of
+   * it reaches whatever reads the terminal next (§6.6). If the query hasn't been answered yet, it waits for that answer
+   * instead.
+   */
+  async #drain() {
+    let done: Promise<unknown>
+    if (this.#support === "asked") done = this.#decided.promise
+    else if (this.#support !== "yes") return
+    else if (this.#options.fence) done = this.#options.fence("").catch(() => undefined)
+    else {
+      done = new Promise<void>((resolve) => (this.#draining = resolve))
+      this.#options.write(fence)
     }
-    await Promise.all(connections.map((connection) => connection.drain()))
-  }
-
-  #received(connection: Connection, event: TerminalEvent) {
-    const session = this.#sessions.get(connection)
-    if (!session || this.#closed || this.#suspended) return
-    switch (event.kind) {
-      case "capabilities":
-        session.limits = event.capabilities
-        return
-      case "demand":
-        // Only a terminal that rejected an incremental update counts against them, not a consumer attaching (§8.4).
-        if (event.resync && session.wanted && session.sinceFull > 0) session.resyncs += 1
-        session.sent = undefined
-        session.wanted = true
-        this.#options.onDemand?.()
-        return
-      case "idle":
-        session.wanted = false
-        session.sent = undefined
-        return
-      case "action": {
-        // Terminals aren't meant to send actions the element didn't list, so one that does isn't listened to.
-        const placed = session.sent?.placed.get(event.node)
-        const listed =
-          event.action.name === "custom" ? placed?.custom.has(event.action.id) : placed?.actions.has(event.action.name)
-        if (placed && listed) this.#options.onAction?.({ key: placed.key, ...event.action })
-      }
-    }
+    let timer: ReturnType<typeof setTimeout> | undefined
+    await Promise.race([done, new Promise((resolve) => (timer = setTimeout(resolve, drainTimeout)))])
+    clearTimeout(timer)
+    this.#draining = undefined
   }
 }

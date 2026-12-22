@@ -17,17 +17,18 @@ npm install osc508
 The protocol is a draft, so expect breaking changes in 0.x releases.
 
 ```ts
-import { Client, InBand } from "osc508"
+import { Client } from "osc508"
 
-const inBand = new InBand({ write: (data) => terminal.write(data), textActions: true })
 const client = new Client({
   name: "myapp",
-  transport: inBand,
+  write: (data) => terminal.write(data), // has to keep each call whole
   onDemand: () => app.redraw(),
   onAction: (action) => app.post(() => app.act(action)),
 })
-input.on("sequence", (sequence) => inBand.receive(sequence) || app.key(sequence))
 client.start()
+
+// For everything the program reads from the terminal:
+client.feed(input)
 
 // After each frame:
 if (client.wanted) {
@@ -59,14 +60,19 @@ await client.close()
 
 ## Hearing the terminal
 
-Everything travels in-band: `InBand` uses escape sequences on the terminal
-itself. Give it a `write` that keeps each call whole among the program's own
-output, and pass what the program reads to `feed`, or whole sequences to
-`receive`, which says whether a sequence was the protocol's. If the framework
-asks for device attributes itself and takes the answers, give it a `fence` that
-sends a query followed by the framework's own request and resolves on its
-answer (OpenTUI's `renderer.fenceTerminal`). Without one,
-`skipDeviceAttributes` decides support by timeout alone.
+Everything travels in-band, as escape sequences on the terminal itself. Give
+the client a `write` that keeps each call whole among the program's own output,
+and pass what the program reads from the terminal to `feed`, split anywhere.
+`feed` returns whether the input was nothing but the protocol's, so a program
+that passes whole sequences can drop those. Set `textActions` if the program's
+input parser skips OSC sequences it doesn't know.
+
+If the framework asks for device attributes itself and takes the answers, give
+the client a `fence` that sends a query followed by the framework's own request
+and resolves on its answer (OpenTUI's `renderer.fenceTerminal`).
+
+`publish` throws a `TreeError` if the tree can't be sent, such as when two
+elements have the same key. The terminal still has the last one that could.
 
 ## Suspending and exiting
 
