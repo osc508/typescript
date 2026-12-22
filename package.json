@@ -32,7 +32,7 @@
   "scripts": {
     "build": "tsc -p tsconfig.build.json",
     "prepack": "npm run build",
-    "docs": "typedoc",
+    "docs": "docs/build.sh",
     "test": "bun test",
     "typecheck": "tsc --noEmit"
   },
