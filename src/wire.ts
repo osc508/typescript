@@ -53,6 +53,8 @@ const isFields = (value: unknown): value is Fields => typeof value === "object" 
 
 const number = (value: unknown) => (typeof value === "number" && Number.isFinite(value) ? value : undefined)
 
+const integer = (value: unknown) => (Number.isInteger(value) ? (value as number) : undefined)
+
 const isActionName = (value: unknown): value is (typeof numericActions)[number] =>
   (numericActions as readonly unknown[]).includes(value)
 
@@ -74,13 +76,13 @@ function actionDetail(name: unknown, data: unknown): ActionDetail | undefined {
     return num === undefined ? undefined : { name, num }
   }
   if (name === "set_selection") {
-    const anchor = number(fields.anchor)
-    const focus = number(fields.focus)
+    const anchor = integer(fields.anchor)
+    const focus = integer(fields.focus)
     return anchor === undefined || focus === undefined ? undefined : { name, selection: { anchor, focus } }
   }
   if (name === "custom") {
-    const customId = number(fields.customId)
-    return customId === undefined ? undefined : { name, customId }
+    const customId = integer(fields.customId)
+    return !customId ? undefined : { name, customId }
   }
   return isActionName(name) && name !== "custom" ? { name } : undefined
 }
@@ -121,7 +123,10 @@ export function fromSequence(sequence: string): TerminalEvent | undefined {
   if (kind === 3) return { kind: "idle" }
   if (kind !== 4 || p.length < 3) return undefined
   const action = actionDetail(numericActions[p[2]! - 1], { customId: p[3] })
-  return action && { kind: "action", node: p[0]! * 65536 + p[1]!, action }
+  const [high, low] = [p[0]!, p[1]!]
+  // Each half of the id is 16 bits, and no node has the id 0.
+  if (high > 0xffff || low > 0xffff || high + low === 0) return undefined
+  return action && { kind: "action", node: high * 65536 + low, action }
 }
 
 function textAction(sequence: string): TerminalEvent | undefined {
@@ -135,4 +140,40 @@ function textAction(sequence: string): TerminalEvent | undefined {
   if (pairs.get("t") !== "action" || !(node > 0) || (name !== "set_value" && name !== "set_selection")) return undefined
   const action = actionDetail(name, parseObject(Buffer.from(payload, "base64").toString()))
   return action && { kind: "action", node, action }
+}
+
+/** Finds CSI and OSC sequences in input that arrives in pieces. */
+export class Scanner {
+  /** The start of a sequence that the input hasn't finished yet. */
+  #partial = ""
+
+  /** The sequences that end in the input, and whether the input was nothing but whole ones of the protocol's. */
+  scan(input: string) {
+    const text = this.#partial + input
+    const sequences: string[] = []
+    // How far the new input is the protocol's own.
+    let covered = this.#partial.length
+    let at = 0
+    this.#partial = ""
+    while (true) {
+      const next = text.slice(at).search(/\x1b[[\]]|\x1b$/)
+      if (next < 0) break
+      at += next
+      const rest = text.slice(at)
+      const whole = /^(?:\x1b\[[\x20-\x3f]*[^\x20-\x3f]|\x1b\][^\x07\x1b]*(?:\x07|\x1b\\|\x1b(?=[^\\])))/.exec(rest)?.[0]
+      if (!whole) {
+        if (rest.length <= maxInbound) this.#partial = rest
+        break
+      }
+      if (whole.endsWith("\x1b")) {
+        // An escape cuts a sequence short, and may start the next.
+        at += whole.length - 1
+        continue
+      }
+      if (at === covered && isOwn(whole)) covered += whole.length
+      at += whole.length
+      sequences.push(whole)
+    }
+    return { sequences, own: input.length > 0 && covered === text.length }
+  }
 }

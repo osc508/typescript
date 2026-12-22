@@ -27,3 +27,9 @@ jobs:
       # What npm would publish has to load in Node.
       - run: npm pack --pack-destination ${{ runner.temp }}
       - run: node -e "import('osc508').then(({ Client }) => { if (!Client) process.exit(1) })"
+  # The copy of the spec's shared examples has to be the current one.
+  examples:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v7
+      - run: curl -fsSL https://raw.githubusercontent.com/osc508/spec/main/tests/replies.json | diff - test/replies.json

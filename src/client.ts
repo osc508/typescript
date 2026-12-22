@@ -6,11 +6,10 @@ import {
   fence,
   fromSequence,
   isDeviceAttributes,
-  isOwn,
-  maxInbound,
   minimumCapabilities,
   modeReport,
   query,
+  Scanner,
   toSequences,
 } from "./wire.ts"
 
@@ -66,8 +65,7 @@ export class Client {
   #fences: (() => void)[] = []
   /** The same fences, and the framework's own. */
   readonly #unanswered = new Set<Promise<void>>()
-  /** The start of a sequence that the input hasn't finished yet. */
-  #partial = ""
+  readonly #scanner = new Scanner()
   #suspended = false
   #closed = false
   #limits = minimumCapabilities
@@ -101,33 +99,9 @@ export class Client {
    * time can drop those. Others are safe to skip.
    */
   feed(input: string): boolean {
-    const text = this.#partial + input
-    const sequences: string[] = []
-    // How far the new input is the protocol's own.
-    let covered = this.#partial.length
-    let at = 0
-    this.#partial = ""
-    while (true) {
-      const next = text.slice(at).search(/\x1b[[\]]|\x1b$/)
-      if (next < 0) break
-      at += next
-      const rest = text.slice(at)
-      const whole = /^(?:\x1b\[[\x20-\x3f]*[^\x20-\x3f]|\x1b\][^\x07\x1b]*(?:\x07|\x1b\\|\x1b(?=[^\\])))/.exec(rest)?.[0]
-      if (!whole) {
-        if (rest.length <= maxInbound) this.#partial = rest
-        break
-      }
-      if (whole.endsWith("\x1b")) {
-        // An escape cuts a sequence short, and may start the next.
-        at += whole.length - 1
-        continue
-      }
-      if (at === covered && isOwn(whole)) covered += whole.length
-      at += whole.length
-      sequences.push(whole)
-    }
+    const { sequences, own } = this.#scanner.scan(input)
     for (const sequence of sequences) this.#receive(sequence)
-    return input.length > 0 && covered === text.length
+    return own
   }
 
   #receive(sequence: string) {
