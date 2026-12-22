@@ -1,7 +1,8 @@
 # osc508 for TypeScript
 
 The program side of [OSC 508](https://osc508.github.io), the Semantic Tree
-Protocol, for TypeScript TUIs on Bun and Node. It follows draft 0.3.8.
+Protocol, for TypeScript TUIs on Bun and Node. It follows draft 0.3.12 of
+[the specification](https://osc508.github.io/spec/).
 
 A program describes its interface as a tree of controls after each frame. The
 library gives them stable ids, sends only what changed, answers the
