@@ -10,6 +10,12 @@ terminal's requests for a whole tree, and passes back the actions that screen
 readers and agents ask for. It has no dependencies, and doesn't know about any
 TUI framework.
 
+```sh
+npm install osc508
+```
+
+The protocol is a draft, so expect breaking changes in 0.x releases.
+
 ```ts
 import { Client, InBand } from "osc508"
 
@@ -68,17 +74,15 @@ nothing meant for the program reaches the shell (§6.6).
 `format` writes a tree out for snapshot tests (§11.5). Nothing in the library
 logs what a tree says.
 
-## Node
+## Bun and Node
 
-Bun runs the sources as they are. Node doesn't take TypeScript from packages,
-so build JavaScript for it first, into `dist`:
+The package has JavaScript for Node 22 and later, and types. Bun runs the
+TypeScript sources as they are. In a checkout, build the JavaScript into `dist`
+first:
 
 ```
 bun run build
 ```
-
-[Ink](https://github.com/vadimdemedes/ink)'s proof of concept
-(`~/osc508/ink-osc508`) uses it that way.
 
 ## Tests
 

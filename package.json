@@ -1,19 +1,37 @@
 {
   "name": "osc508",
-  "version": "0.0.0",
+  "version": "0.1.0",
   "description": "The program side of OSC 508, the Semantic Tree Protocol, for TUIs",
   "license": "MIT",
-  "private": true,
+  "keywords": [
+    "accessibility",
+    "a11y",
+    "screen-reader",
+    "terminal",
+    "tui"
+  ],
+  "homepage": "https://osc508.github.io",
+  "repository": {
+    "type": "git",
+    "url": "git+https://github.com/osc508/typescript.git"
+  },
   "type": "module",
+  "sideEffects": false,
+  "engines": {
+    "node": ">=22"
+  },
   "exports": {
     "bun": "./src/index.ts",
     "types": "./dist/index.d.ts",
-    "node": "./dist/index.js",
-    "default": "./src/index.ts"
+    "default": "./dist/index.js"
   },
-  "files": ["src", "dist"],
+  "files": [
+    "src",
+    "dist"
+  ],
   "scripts": {
     "build": "tsc -p tsconfig.build.json",
+    "prepack": "npm run build",
     "test": "bun test",
     "typecheck": "tsc --noEmit"
   },
