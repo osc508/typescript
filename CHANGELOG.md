@@ -1,0 +1,30 @@
+# Changelog
+
+The protocol is a draft, so expect breaking changes in 0.x releases.
+
+## [0.1.2](https://github.com/osc508/typescript/releases/tag/v0.1.2) - 2026-12-23
+
+- A terminal that asked again about the same rejected update was counted each time, so after a few retries your program could end up sending its whole tree every time. It counts once now.
+- `Client.clear` is new. It says that there's no tree right now, such as on a screen your program can't describe yet, without ending the session.
+- Regions without rows and cursors outside the region aren't sent.
+- Actions with invalid text or negative offsets are ignored, instead of being passed on.
+- `format` writes the tree as it's sent, and includes `num`. Tests that compare its output may need updating.
+- Actions for ids that no element can have are ignored. Some used to reach the wrong element.
+
+It follows [draft 0.3.18 of the spec](https://osc508.github.io/spec/).
+
+## [0.1.1](https://github.com/osc508/typescript/releases/tag/v0.1.1) - 2026-12-22
+
+- `publish` returns a `TreeError` instead of throwing it, so a mistake in a tree doesn't stop your program. If you catch the error now, check the returned value instead.
+- Two elements with the same key are no longer an error. The second one is named after its place in the tree, so the rest of the tree still gets through.
+- The client no longer decides that the terminal doesn't support OSC 508 when a reply to someone else's request arrives first.
+- `suspend` and `close` wait for every reply that's still to come, so none of them end up in the shell.
+- Numbers that terminals refuse are left out or rounded, such as NaN and fractional positions.
+- Empty values are sent.
+- Text that a screen reader or agent puts in a field no longer has control characters in it. Line breaks and tabs stay if the field is multiline.
+
+It follows [draft 0.3.13 of the spec](https://osc508.github.io/spec/).
+
+## [0.1.0](https://github.com/osc508/typescript/releases/tag/v0.1.0) - 2026-12-22
+
+The first release. It follows [draft 0.3.12 of the spec](https://osc508.github.io/spec/).
