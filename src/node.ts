@@ -10,8 +10,8 @@ const maxCustomActions = 16
 const maxCells = 65535
 
 const reasons = {
-  "too-deep": "the tree is nested too deeply",
-  "too-many-children": "an element has too many children",
+  "too-deep": "the tree is more than 64 levels deep",
+  "too-many-children": "an element has more than 2000 children",
   "too-many-nodes": "the tree has more nodes than the terminal takes",
   /** @deprecated A second element with the same key is named after its place instead. */
   "duplicate-key": "two elements have the same key",
@@ -101,15 +101,11 @@ export class Compiler {
       placed: new Map(),
     }
     for (const { element, id, key, children } of all) {
-      const custom = (element.customActions ?? [])
-        .filter((action) => Number.isInteger(action.id) && action.id >= 1 && action.id <= 65535)
-        .slice(0, maxCustomActions)
-        .map((action) => ({ id: action.id, label: clean(action.label, maxText) }))
+      const wired = wire(element)
       const node = {
         id,
-        ...wire(element),
+        ...wired,
         children: children.length > 0 ? children : undefined,
-        custom_actions: custom.length > 0 ? custom : undefined,
         labelled_by: related(element.labelledBy),
         described_by: related(element.describedBy),
         controls: related(element.controls),
@@ -118,8 +114,8 @@ export class Compiler {
       out.nodes.set(id, JSON.stringify(node))
       out.placed.set(id, {
         key,
-        actions: new Set(element.actions),
-        custom: new Set(custom.map((action) => action.id)),
+        actions: new Set(wired.actions),
+        custom: new Set(wired.custom_actions?.map((action) => action.id)),
         lines: hasLines(element),
       })
     }
@@ -139,7 +135,7 @@ const hasLines = (element: Element) =>
   element.multiline === true || element.role === "document" || element.role === "code" || element.role === "log"
 
 /** Copies an element, making it fit the limits (§13) and the rules on text (§12.1). Text that's too long is cut. */
-function wire(element: Element) {
+export function wire(element: Element) {
   const text = (value?: string) => (value ? clean(value, maxText) : undefined)
   const flag = (value?: boolean) => value || undefined
   const finite = (value?: number) => (Number.isFinite(value) ? value : undefined)
@@ -147,6 +143,11 @@ function wire(element: Element) {
   // A secret's value stays here, and so does how long it is (§12.3).
   const value =
     element.value !== undefined && !element.protected ? clean(element.value, maxValue, hasLines(element)) : undefined
+  const some = <T>(items: T[]) => (items.length > 0 ? items : undefined)
+  const custom = (element.customActions ?? [])
+    .filter((action) => Number.isInteger(action.id) && action.id >= 1 && action.id <= 65535)
+    .slice(0, maxCustomActions)
+    .map((action) => ({ id: action.id, label: clean(action.label, maxText) }))
   return {
     role: element.role,
     label: text(element.label),
@@ -154,7 +155,9 @@ function wire(element: Element) {
     description: text(element.description),
     placeholder: text(element.placeholder),
     lang: text(element.lang),
-    actions: element.actions?.length ? element.actions : undefined,
+    // The types rule "custom" out, but not every program is type checked. Its own list says that instead (§9.1).
+    actions: some((element.actions ?? []).filter((action: string) => action !== "custom")),
+    custom_actions: some(custom),
     selected: element.selected,
     checked: element.checked,
     expanded: element.expanded,
@@ -201,9 +204,12 @@ function cells(bounds: Bounds) {
   return [left, top, width, height]
 }
 
+/** A region that terminals take (§8.6). One without rows is no region, and a cursor outside it is on the last row. */
 function region(region?: Region) {
   const rows = index(region?.rows)
-  return rows === undefined ? null : { rows, cursor: index(region?.cursor) }
+  if (!rows) return null
+  const cursor = index(region?.cursor)
+  return { rows, cursor: cursor !== undefined && cursor < rows ? cursor : undefined }
 }
 
 function selection(element: Element, value: string) {

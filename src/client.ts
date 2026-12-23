@@ -133,6 +133,8 @@ export class Client {
       case "demand":
         // Only a terminal that rejected an incremental update counts against them, not a consumer attaching (§8.4).
         if (event.resync && this.#wanted && this.#sinceFull > 0) this.#resyncs += 1
+        // The terminal can ask again about the same one, which counts once.
+        this.#sinceFull = 0
         this.#sent = undefined
         this.#wanted = true
         this.#options.onDemand?.()

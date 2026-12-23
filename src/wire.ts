@@ -53,7 +53,8 @@ const isFields = (value: unknown): value is Fields => typeof value === "object" 
 
 const number = (value: unknown) => (typeof value === "number" && Number.isFinite(value) ? value : undefined)
 
-const integer = (value: unknown) => (Number.isInteger(value) ? (value as number) : undefined)
+/** A whole number from 0. */
+const integer = (value: unknown) => (Number.isInteger(value) && (value as number) >= 0 ? (value as number) : undefined)
 
 const isActionName = (value: unknown): value is (typeof numericActions)[number] =>
   (numericActions as readonly unknown[]).includes(value)
@@ -71,7 +72,8 @@ function parseObject(text: string): Fields | undefined {
 function actionDetail(name: unknown, data: unknown): ActionDetail | undefined {
   const fields = isFields(data) ? data : {}
   if (name === "set_value") {
-    if (typeof fields.value === "string") return { name, value: fields.value }
+    // Half a surrogate pair isn't text.
+    if (typeof fields.value === "string") return fields.value.isWellFormed() ? { name, value: fields.value } : undefined
     const num = number(fields.num)
     return num === undefined ? undefined : { name, num }
   }
@@ -129,16 +131,28 @@ export function fromSequence(sequence: string): TerminalEvent | undefined {
   return action && { kind: "action", node: high * 65536 + low, action }
 }
 
+/** Decodes base64, or returns undefined if it isn't that, or isn't text (§8.6). */
+function decode(payload: string): string | undefined {
+  if (!/^[A-Za-z0-9+/]*={0,2}$/.test(payload)) return undefined
+  try {
+    return new TextDecoder("utf-8", { fatal: true }).decode(Buffer.from(payload, "base64"))
+  } catch {
+    return undefined
+  }
+}
+
+/** Reads a text action. It has to come in one piece, as every known terminal sends it. */
 function textAction(sequence: string): TerminalEvent | undefined {
-  const [params = "", payload = ""] = sequence
-    .slice("\x1b]508;".length)
-    .replace(/(\x07|\x1b\\)$/, "")
-    .split(";")
+  const [, params = "", payload = ""] = /^\x1b\]508;([^;]*);?(.*?)(?:\x07|\x1b\\)$/s.exec(sequence) ?? []
   const pairs = new Map(params.split(":").map((pair) => [pair.split("=")[0], pair.split("=")[1]] as const))
-  const node = Number(pairs.get("node"))
+  const id = pairs.get("node") ?? ""
+  const node = /^\d+$/.test(id) ? Number(id) : 0
   const name = pairs.get("do")
-  if (pairs.get("t") !== "action" || !(node > 0) || (name !== "set_value" && name !== "set_selection")) return undefined
-  const action = actionDetail(name, parseObject(Buffer.from(payload, "base64").toString()))
+  // Whether this is the first chunk and the last, and so all of them (§3.3).
+  const whole = (pairs.get("n") ?? "0") === "0" && pairs.get("m") !== "1"
+  if (pairs.get("t") !== "action" || !whole || node === 0 || node > 0xffffffff) return undefined
+  if (name !== "set_value" && name !== "set_selection") return undefined
+  const action = actionDetail(name, parseObject(decode(payload) ?? ""))
   return action && { kind: "action", node, action }
 }
 

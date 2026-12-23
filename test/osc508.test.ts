@@ -1,6 +1,7 @@
 import { afterEach, expect, test } from "bun:test"
 import { Client, codePointOffset, format, stringIndex, TreeError } from "../src/index.ts"
 import type { Action, Element, Options, Tree } from "../src/index.ts"
+import { Compiler } from "../src/node.ts"
 
 const cleanups: (() => unknown)[] = []
 afterEach(async () => {
@@ -392,4 +393,37 @@ test("isn't put off by an answer to someone else's device attributes request", a
 
 test("writes a tree out for tests", () => {
   expect(format(list("a", "b"))).toBe('listbox "Files"\n  option "a" [click] *\n  option "b" [click]')
+})
+
+test("counts a repeated demand for one update once", async () => {
+  const { client, updates } = await started()
+  client.feed(demand)
+  client.publish(list("a", "x", "y"))
+  client.publish(list("b", "x", "y"))
+  for (let i = 0; i < 4; i++) client.feed("\x1b[?508;2;1y")
+  client.publish(list("a", "x", "y"))
+  client.publish(list("b", "x", "y"))
+  expect(updates().map((update) => Boolean(update.full))).toEqual([true, false, true, false])
+})
+
+test("forgets the ids of elements that are gone", () => {
+  const compiler = new Compiler()
+  const compile = (label: number) => compiler.compile(list("kept", String(label)), 2000)
+  const first = compile(0)
+  for (let label = 1; label < 6000; label++) compile(label)
+  const last = compile(0)
+  const ids = [...last.nodes.keys()]
+  expect(ids.slice(0, 2)).toEqual([...first.nodes.keys()].slice(0, 2))
+  // Its old id was forgotten along the way.
+  expect(ids[2]).toBeGreaterThan(6000)
+})
+
+test("stops waiting for a terminal that never answers", async () => {
+  const client = new Client({ name: "test", write: () => {} })
+  client.start()
+  const start = performance.now()
+  await client.close()
+  const waited = performance.now() - start
+  expect(waited).toBeGreaterThan(900)
+  expect(waited).toBeLessThan(4000)
 })

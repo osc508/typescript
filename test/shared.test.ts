@@ -1,5 +1,6 @@
 import { expect, test } from "bun:test"
-import { typed } from "../src/node.ts"
+import { format, type Element, type Tree } from "../src/index.ts"
+import { changes, Compiler, encode, fullUpdate, typed } from "../src/node.ts"
 import { fromSequence, Scanner, type TerminalEvent } from "../src/wire.ts"
 
 /**
@@ -30,4 +31,53 @@ test.each(examples)("$name", ({ node, reads, expect: expected }) => {
     .filter((event) => event !== undefined)
     .map((event) => describe(event, node?.multiline === true))
   expect(found).toEqual(expected as typeof found)
+})
+
+/** An element as the examples write it, with keys where the protocol has ids. */
+type SharedElement = Omit<Element, "customActions" | "selection" | "labelledBy" | "describedBy" | "children"> & {
+  custom_actions?: Element["customActions"]
+  sel?: Element["selection"]
+  labelled_by?: string[]
+  described_by?: string[]
+  active?: string
+  children?: SharedElement[]
+}
+type SharedTree = Omit<Tree, "root"> & { root: SharedElement }
+
+/**
+ * The spec's shared examples of trees and what's sent for them. The file is a copy of
+ * https://github.com/osc508/spec/blob/main/tests/trees.json.
+ */
+const trees: {
+  name: string
+  tree: SharedTree
+  update: object
+  format: string
+  then?: SharedTree
+  change?: object | null
+}[] = await Bun.file(new URL("trees.json", import.meta.url)).json()
+
+function element({ custom_actions, sel, labelled_by, described_by, active, children, ...rest }: SharedElement): Element {
+  return {
+    ...rest,
+    actions: rest.actions as Element["actions"],
+    customActions: custom_actions,
+    selection: sel,
+    labelledBy: labelled_by,
+    describedBy: described_by,
+    activeDescendant: active,
+    children: children?.map(element),
+  }
+}
+
+test.each(trees)("$name", (example) => {
+  const compiler = new Compiler()
+  const tree = { ...example.tree, root: element(example.tree.root) }
+  expect(format(tree)).toBe(example.format)
+  const first = compiler.compile(tree, 2000)
+  expect(JSON.parse(encode(fullUpdate(first, "t", 1)))).toEqual(example.update)
+  if (!example.then) return
+  const next = compiler.compile({ ...example.then, root: element(example.then.root) }, 2000)
+  const change = changes(first, next, 2)
+  expect(change ? JSON.parse(encode(change)) : null).toEqual(example.change ?? null)
 })
