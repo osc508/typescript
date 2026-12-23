@@ -1,6 +1,7 @@
 import type { Action, Priority, Tree } from "./element.ts"
 import { changes, Compiler, encode, encodeAnnouncement, fullUpdate, TreeError, typed, type Compiled } from "./node.ts"
 import {
+  clear,
   disable,
   enable,
   fence,
@@ -72,6 +73,8 @@ export class Client {
   #wanted = false
   /** The tree the terminal has, or undefined if it needs a full one. */
   #sent?: Compiled
+  /** Whether the terminal may have a tree, even if it needs a full one. */
+  #shown = false
   #seq = 0
   /** The last message's (§3.3). */
   #group = 0
@@ -201,7 +204,21 @@ export class Client {
     this.#send(update.full ? "t=update:f=1" : "t=update", json)
     this.#seq += 1
     this.#sent = next
+    this.#shown = true
     this.#sinceFull = update.full ? 0 : this.#sinceFull + 1
+  }
+
+  /**
+   * Says that there's no tree right now, such as on a screen the program can't describe yet (§4). Consumers go back to
+   * the terminal's text, and the session goes on, so publish a tree again when there is one. It does nothing if the
+   * terminal has no tree, or if no one wants trees.
+   */
+  clear() {
+    if (!this.#wanted || !this.#shown) return
+    this.#options.write(clear)
+    this.#sent = undefined
+    this.#shown = false
+    this.#sinceFull = 0
   }
 
   /**
@@ -256,6 +273,7 @@ export class Client {
   #end() {
     this.#wanted = false
     this.#sent = undefined
+    this.#shown = false
     this.#limits = minimumCapabilities
     this.#sinceFull = 0
     this.#resyncs = 0

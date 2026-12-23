@@ -9,6 +9,9 @@ export const query = "\x1b[?2508$p"
  */
 export const fence = "\x1b[c"
 
+/** Says that there's no tree right now (§4). */
+export const clear = "\x1b]508;t=clear\x1b\\"
+
 /** Ends a session. */
 export const disable = "\x1b[?2508l"
 

@@ -427,3 +427,27 @@ test("stops waiting for a terminal that never answers", async () => {
   expect(waited).toBeGreaterThan(900)
   expect(waited).toBeLessThan(4000)
 })
+
+test("clears the tree until the next one", async () => {
+  const { client, written, updates } = await started()
+  const clears = () => written.filter((data) => data === "\x1b]508;t=clear\x1b\\").length
+  client.feed(demand)
+  client.clear() // there's no tree yet
+  expect(clears()).toBe(0)
+  client.publish(list("a", "x", "y"))
+  client.publish(list("b", "x", "y"))
+  client.feed(demand) // the terminal still has the old one
+  client.clear()
+  client.clear()
+  expect(clears()).toBe(1)
+  expect(client.wanted).toBe(true)
+  client.publish(list("b", "x", "y"))
+  expect(updates().map((update) => Boolean(update.full))).toEqual([true, false, true])
+  client.feed("\x1b[?508;3y")
+  client.clear() // no one wants trees
+  await client.suspend()
+  client.resume()
+  client.feed(demand)
+  client.clear() // a new session has none
+  expect(clears()).toBe(1)
+})
