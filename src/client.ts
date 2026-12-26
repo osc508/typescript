@@ -42,7 +42,8 @@ export interface Options {
    */
   onAction?: (action: Action) => void
   /**
-   * The program's input parser skips OSC sequences it doesn't know. If not, text actions aren't asked for (§9.3).
+   * OSC sequences in the program's input reach {@link Client.feed}, and its own input parser doesn't take them for
+   * typing. If not, text actions aren't asked for (§9.3).
    */
   textActions?: boolean
   /**

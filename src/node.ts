@@ -204,10 +204,13 @@ function cells(bounds: Bounds) {
   return [left, top, width, height]
 }
 
-/** A region that terminals take (§8.6). One without rows is no region, and a cursor outside it is on the last row. */
+/**
+ * A region that terminals take (§8.6). One without rows, or with more than a terminal can have, is no region, and a
+ * cursor outside it is on the last row.
+ */
 function region(region?: Region) {
   const rows = index(region?.rows)
-  if (!rows) return null
+  if (!rows || rows > maxCells) return null
   const cursor = index(region?.cursor)
   return { rows, cursor: cursor !== undefined && cursor < rows ? cursor : undefined }
 }

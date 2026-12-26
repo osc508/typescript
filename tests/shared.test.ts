@@ -7,7 +7,7 @@ import { fromSequence, Scanner, type TerminalEvent } from "../src/wire.ts"
  * The spec's shared examples of what a terminal sends. The file is a copy of
  * https://github.com/osc508/spec/blob/main/tests/replies.json.
  */
-const examples: { name: string; node?: { multiline?: boolean }; reads: string[]; expect: object[] }[] =
+const replies: { name: string; node?: { multiline?: boolean }; reads: string[]; expect: object[] }[] =
   await Bun.file(new URL("replies.json", import.meta.url)).json()
 
 /** A message as the examples write it. */
@@ -23,7 +23,7 @@ function describe(event: TerminalEvent, lines: boolean) {
   return action.value === undefined ? { ...about, num: action.num } : { ...about, value: typed(action.value, lines) }
 }
 
-test.each(examples)("$name", ({ node, reads, expect: expected }) => {
+test.each(replies)("$name", ({ node, reads, expect: expected }) => {
   const scanner = new Scanner()
   const found = reads
     .flatMap((read) => scanner.scan(read).sequences)

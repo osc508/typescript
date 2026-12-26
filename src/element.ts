@@ -58,7 +58,7 @@ export type Role =
   | "alertdialog"
   | "tooltip"
 
-/** The actions in-band terminals send as numbers, from 1 (§9.1). */
+/** The actions terminals send as numbers, from 1 (§9.1). */
 export const numericActions = [
   "click",
   "focus",
@@ -109,7 +109,10 @@ export interface Selection {
   focus: number
 }
 
-/** A rectangle of cells, relative to the program's region: column, row, columns, rows. */
+/**
+ * A rectangle of cells, relative to the program's region: column, row, columns, rows. Terminals use it to show what a
+ * screen reader is reading, so give it to the focused element and to those that take actions.
+ */
 export type Bounds = readonly [col: number, row: number, cols: number, rows: number]
 
 /** One control and what's inside it (§7.3). Fields left out aren't sent. */
@@ -159,6 +162,7 @@ export interface Element {
   level?: number
   rows?: number
   cols?: number
+  /** 0-based, like `col`. */
   row?: number
   col?: number
 

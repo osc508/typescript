@@ -350,6 +350,10 @@ test("sends only numbers that terminals take", async () => {
     { id: 4, role: "slider", num: -0.5, min: -1, max: 1, step: 0.1, bounds: [2, 1, 10, 1], row: 0 },
     { id: 5, role: "textbox", value: "ab" },
   ])
+
+  // More rows than a terminal can have is no region.
+  client.publish({ root: { role: "group" }, region: { rows: 65536 } })
+  expect(updates().at(-1).region).toBeNull()
 })
 
 test("sends an empty value, which isn't the same as none", async () => {
@@ -393,6 +397,8 @@ test("isn't put off by an answer to someone else's device attributes request", a
 
 test("writes a tree out for tests", () => {
   expect(format(list("a", "b"))).toBe('listbox "Files"\n  option "a" [click] *\n  option "b" [click]')
+  // Empty text is no key and no focus.
+  expect(format({ root: { key: "", role: "text" }, focus: "" })).toBe("text")
 })
 
 test("counts a repeated demand for one update once", async () => {
