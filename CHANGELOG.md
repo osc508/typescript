@@ -2,6 +2,15 @@
 
 The protocol is a draft, so expect breaking changes in 0.x releases.
 
+## [0.2.0](https://github.com/osc508/typescript/releases/tag/v0.2.0) - 2026-12-26
+
+- **Breaking:** an element's `bounds` are an object with `col`, `row`, `cols` and `rows`, instead of an array. Change `[2, 0, 10, 1]` to `{ col: 2, row: 0, cols: 10, rows: 1 }`.
+- **Breaking:** `TreeError` no longer has the code `duplicate-key`. Nothing has used it since 0.1.1.
+- A region of more than 65535 rows isn't sent, because terminals ignore it.
+- `format` no longer marks an element with an empty key as focused when the focus is empty too.
+
+It follows [draft 0.3.19 of the spec](https://osc508.github.io/spec/).
+
 ## [0.1.2](https://github.com/osc508/typescript/releases/tag/v0.1.2) - 2026-12-23
 
 - A terminal that asked again about the same rejected update was counted each time, so after a few retries your program could end up sending its whole tree every time. It counts once now.
