@@ -13,8 +13,6 @@ const reasons = {
   "too-deep": "the tree is more than 64 levels deep",
   "too-many-children": "an element has more than 2000 children",
   "too-many-nodes": "the tree has more nodes than the terminal takes",
-  /** @deprecated A second element with the same key is named after its place instead. */
-  "duplicate-key": "two elements have the same key",
   "too-large": "the update is larger than the terminal takes",
 }
 
@@ -192,9 +190,8 @@ const index = (value?: number) =>
   value !== undefined && Number.isFinite(value) && value >= 0 ? Math.trunc(value) : undefined
 
 /** The whole cells that bounds cover, without what's above or to the left of the screen (§7.5). */
-function cells(bounds: Bounds) {
-  if (!bounds.every(Number.isFinite)) return undefined
-  const [col, row, cols, rows] = bounds
+function cells({ col, row, cols, rows }: Bounds) {
+  if (![col, row, cols, rows].every(Number.isFinite)) return undefined
   const span = (start: number, length: number) => {
     const from = Math.min(Math.max(Math.floor(start), 0), maxCells)
     return [from, Math.min(Math.max(Math.ceil(start + length) - from, 0), maxCells)] as const

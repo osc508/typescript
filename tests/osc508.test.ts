@@ -336,9 +336,9 @@ test("sends only numbers that terminals take", async () => {
   const { client, updates } = await started()
   client.feed(demand)
   const children: Element[] = [
-    { role: "progressbar", num: NaN, min: -Infinity, max: Infinity, step: NaN, bounds: [0.5, -1, 3, 2] },
-    { role: "option", pos: 1.5, size: -3, level: Infinity, row: -1, col: 2.5, bounds: [0, NaN, 1, 1] },
-    { role: "slider", num: -0.5, min: -1, max: 1, step: 0.1, bounds: [2, 1, 10, 1], row: 0 },
+    { role: "progressbar", num: NaN, min: -Infinity, max: Infinity, step: NaN, bounds: { col: 0.5, row: -1, cols: 3, rows: 2 } },
+    { role: "option", pos: 1.5, size: -3, level: Infinity, row: -1, col: 2.5, bounds: { col: 0, row: NaN, cols: 1, rows: 1 } },
+    { role: "slider", num: -0.5, min: -1, max: 1, step: 0.1, bounds: { col: 2, row: 1, cols: 10, rows: 1 }, row: 0 },
     { role: "textbox", value: "ab", selection: { anchor: NaN, focus: 1 } },
   ]
   client.publish({ root: { role: "group", children }, region: { rows: 4.5, cursor: -1 } })

@@ -110,10 +110,15 @@ export interface Selection {
 }
 
 /**
- * A rectangle of cells, relative to the program's region: column, row, columns, rows. Terminals use it to show what a
- * screen reader is reading, so give it to the focused element and to those that take actions.
+ * A rectangle of cells, relative to the program's region: the whole screen for a fullscreen program. Terminals use it to
+ * show what a screen reader is reading, so give it to the focused element and to those that take actions.
  */
-export type Bounds = readonly [col: number, row: number, cols: number, rows: number]
+export interface Bounds {
+  readonly col: number
+  readonly row: number
+  readonly cols: number
+  readonly rows: number
+}
 
 /** One control and what's inside it (§7.3). Fields left out aren't sent. */
 export interface Element {
