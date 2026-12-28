@@ -10,10 +10,10 @@ import { wire } from "./node.ts"
  * The focus is marked with a star. Don't log the result: it has everything that's on screen in it (§12.4).
  */
 export function format(tree: Tree): string {
-  const states = ["busy", "disabled", "required", "invalid", "protected", "multiselectable", "readonly"] as const
+  const states = ["busy", "disabled", "required", "invalid", "secret", "multiselectable", "readonly"] as const
   const lines = (element: Element, indent: string): string[] => {
     const node = wire(element)
-    const value = node.protected && element.value !== undefined ? "" : node.value
+    const value = node.secret && element.value !== undefined ? "" : node.value
     const actions = [...(node.actions ?? []), ...(node.custom_actions ?? []).map((action) => action.label)]
     const parts = [
       node.role,
@@ -29,7 +29,7 @@ export function format(tree: Tree): string {
       node.level && `level=${node.level}`,
       node.num !== undefined && `num=${node.num}`,
       node.pos && `${node.pos}/${node.size ?? "?"}`,
-      node.sel && `caret=${node.sel.focus}`,
+      node.selection && `caret=${node.selection.focus}`,
       actions.length > 0 && `[${actions.join(", ")}]`,
       element.key && element.key === tree.focus && "*",
     ]

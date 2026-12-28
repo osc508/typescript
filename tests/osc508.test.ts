@@ -283,7 +283,7 @@ test("cleans and cuts text, and keeps secrets", async () => {
     { role: "text", label: "a\x1b[31m\nb\ud800" },
     { role: "text", label: "é".repeat(2000) },
     { role: "code", value: "one\n\ttwo\r" },
-    { role: "textbox", label: "Key", value: "hunter2", protected: true, selection: { anchor: 7, focus: 7 } },
+    { role: "textbox", label: "Key", value: "hunter2", secret: true, selection: { anchor: 7, focus: 7 } },
     { role: "textbox", label: "Name", value: "👋 hi", selection: { anchor: 0, focus: 99 } },
   ]
   client.publish({ root: { role: "group", children } })
@@ -292,8 +292,8 @@ test("cleans and cuts text, and keeps secrets", async () => {
   expect(Buffer.byteLength(nodes[1].label)).toBeLessThanOrEqual(1024)
   expect(nodes[1].label).toEndWith("é…")
   expect(nodes[2].value).toBe("one\n\ttwo ")
-  expect(nodes[3]).toEqual({ id: 5, role: "textbox", label: "Key", protected: true })
-  expect(nodes[4].sel).toEqual({ anchor: 0, focus: 4 })
+  expect(nodes[3]).toEqual({ id: 5, role: "textbox", label: "Key", secret: true })
+  expect(nodes[4].selection).toEqual({ anchor: 0, focus: 4 })
   expect(codePointOffset("👋 hi", 3)).toBe(2)
   expect(stringIndex("👋 hi", 2)).toBe(3)
 })

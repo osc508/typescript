@@ -107,7 +107,7 @@ export class Compiler {
         labelled_by: related(element.labelledBy),
         described_by: related(element.describedBy),
         controls: related(element.controls),
-        active: element.activeDescendant ? used.get(element.activeDescendant) : undefined,
+        active_descendant: element.activeDescendant ? used.get(element.activeDescendant) : undefined,
       }
       out.nodes.set(id, JSON.stringify(node))
       out.placed.set(id, {
@@ -140,7 +140,7 @@ export function wire(element: Element) {
   const count = (value?: number) => index(value) || undefined
   // A secret's value stays here, and so does how long it is (§12.3).
   const value =
-    element.value !== undefined && !element.protected ? clean(element.value, maxValue, hasLines(element)) : undefined
+    element.value !== undefined && !element.secret ? clean(element.value, maxValue, hasLines(element)) : undefined
   const some = <T>(items: T[]) => (items.length > 0 ? items : undefined)
   const custom = (element.customActions ?? [])
     .filter((action) => Number.isInteger(action.id) && action.id >= 1 && action.id <= 65535)
@@ -164,7 +164,7 @@ export function wire(element: Element) {
     disabled: flag(element.disabled),
     required: flag(element.required),
     invalid: flag(element.invalid),
-    protected: flag(element.protected),
+    secret: flag(element.secret),
     multiline: flag(element.multiline),
     multiselectable: flag(element.multiselectable),
     readonly: flag(element.readonly),
@@ -180,7 +180,7 @@ export function wire(element: Element) {
     row: index(element.row),
     col: index(element.col),
     live: element.live,
-    sel: element.protected ? undefined : selection(element, value ?? ""),
+    selection: element.secret ? undefined : selection(element, value ?? ""),
     bounds: element.bounds && cells(element.bounds),
   }
 }

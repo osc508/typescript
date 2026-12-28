@@ -37,10 +37,10 @@ test.each(replies)("$name", ({ node, reads, expect: expected }) => {
 type SharedElement = Omit<Element, "bounds" | "customActions" | "selection" | "labelledBy" | "describedBy" | "children"> & {
   bounds?: [number, number, number, number]
   custom_actions?: Element["customActions"]
-  sel?: Element["selection"]
+  selection?: Element["selection"]
   labelled_by?: string[]
   described_by?: string[]
-  active?: string
+  active_descendant?: string
   children?: SharedElement[]
 }
 type SharedTree = Omit<Tree, "root"> & { root: SharedElement }
@@ -59,16 +59,15 @@ const trees: {
 }[] = await Bun.file(new URL("trees.json", import.meta.url)).json()
 
 function element(json: SharedElement): Element {
-  const { bounds, custom_actions, sel, labelled_by, described_by, active, children, ...rest } = json
+  const { bounds, custom_actions, labelled_by, described_by, active_descendant, children, ...rest } = json
   return {
     ...rest,
     bounds: bounds && { col: bounds[0], row: bounds[1], cols: bounds[2], rows: bounds[3] },
     actions: rest.actions as Element["actions"],
     customActions: custom_actions,
-    selection: sel,
     labelledBy: labelled_by,
     describedBy: described_by,
-    activeDescendant: active,
+    activeDescendant: active_descendant,
     children: children?.map(element),
   }
 }

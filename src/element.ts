@@ -154,7 +154,7 @@ export interface Element {
   required?: boolean
   invalid?: boolean
   /** A secret. Its value is never sent (§12.3). */
-  protected?: boolean
+  secret?: boolean
   multiline?: boolean
   multiselectable?: boolean
   readonly?: boolean
