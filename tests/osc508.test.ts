@@ -298,6 +298,16 @@ test("cleans and cuts text, and keeps secrets", async () => {
   expect(stringIndex("👋 hi", 2)).toBe(3)
 })
 
+test("keeps a password marked with the old name secret", () => {
+  const password = { role: "textbox" as const, label: "Key", value: "hunter2", protected: true }
+  // @ts-expect-error: the old name is refused in an object made earlier too
+  const element: Element = password
+  // @ts-expect-error: and in a list made from other values
+  const root: Element = { role: "group", children: ["Key"].map((label) => ({ ...password, label })) }
+  expect(format({ root: element })).toBe('textbox "Key" value="" secret')
+  expect(format({ root })).toBe('group\n  textbox "Key" value="" secret')
+})
+
 test("says why a tree can't be sent", async () => {
   const { client, updates } = await started()
   client.feed(demand)

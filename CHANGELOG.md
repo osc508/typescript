@@ -4,7 +4,7 @@ The protocol is a draft, so expect breaking changes in 0.x releases.
 
 ## Unreleased
 
-- **Breaking:** `protected` on an element is now `secret`, and so is the field that's sent and the word `format` writes. A terminal that only knows `protected` presents the field as an ordinary one, but its value still isn't sent. **In plain JavaScript, change every `protected` before you update:** the old name is ignored without an error, so the password would be sent.
+- **Breaking:** `protected` on an element is now `secret`, and so is the field that's sent and the word `format` writes. A terminal that only knows `protected` presents the field as an ordinary one, but its value still isn't sent. TypeScript refuses the old name everywhere. In plain JavaScript there's no error, but an element with `protected` is still treated as secret, so the password isn't sent.
 - **Breaking:** the active descendant is sent as `active_descendant` instead of `active`, and the selection as `selection` instead of `sel`. Your code doesn't change, but a terminal that only knows the old names ignores the new ones.
 
 It follows draft 0.3.22 of the spec.

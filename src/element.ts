@@ -155,6 +155,8 @@ export interface Element {
   invalid?: boolean
   /** A secret. Its value is never sent (§12.3). */
   secret?: boolean
+  /** The old name of `secret`. It's an error, so that a password marked with it isn't sent as ordinary text. */
+  protected?: never
   multiline?: boolean
   multiselectable?: boolean
   readonly?: boolean

@@ -138,9 +138,11 @@ export function wire(element: Element) {
   const flag = (value?: boolean) => value || undefined
   const finite = (value?: number) => (Number.isFinite(value) ? value : undefined)
   const count = (value?: number) => index(value) || undefined
+  // The types rule the old name out, but not every program is type checked, and this one hides a password.
+  const secret = flag(element.secret || Boolean(element.protected))
   // A secret's value stays here, and so does how long it is (§12.3).
   const value =
-    element.value !== undefined && !element.secret ? clean(element.value, maxValue, hasLines(element)) : undefined
+    element.value !== undefined && !secret ? clean(element.value, maxValue, hasLines(element)) : undefined
   const some = <T>(items: T[]) => (items.length > 0 ? items : undefined)
   const custom = (element.customActions ?? [])
     .filter((action) => Number.isInteger(action.id) && action.id >= 1 && action.id <= 65535)
@@ -164,7 +166,7 @@ export function wire(element: Element) {
     disabled: flag(element.disabled),
     required: flag(element.required),
     invalid: flag(element.invalid),
-    secret: flag(element.secret),
+    secret,
     multiline: flag(element.multiline),
     multiselectable: flag(element.multiselectable),
     readonly: flag(element.readonly),
@@ -180,7 +182,7 @@ export function wire(element: Element) {
     row: index(element.row),
     col: index(element.col),
     live: element.live,
-    selection: element.secret ? undefined : selection(element, value ?? ""),
+    selection: secret ? undefined : selection(element, value ?? ""),
     bounds: element.bounds && cells(element.bounds),
   }
 }
