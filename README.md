@@ -20,6 +20,8 @@ npm install osc508
 
 The protocol is a draft, so expect breaking changes in 0.x releases.
 
+The [API documentation](https://osc508.github.io/libraries/typescript/latest/) covers every type.
+
 ```ts
 import { Client } from "osc508"
 
