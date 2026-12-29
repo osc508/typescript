@@ -10,7 +10,7 @@
     "terminal",
     "tui"
   ],
-  "homepage": "https://osc508.github.io/typescript/",
+  "homepage": "https://osc508.github.io/libraries/typescript/",
   "repository": {
     "type": "git",
     "url": "git+https://github.com/osc508/typescript.git"
@@ -32,13 +32,11 @@
   "scripts": {
     "build": "rm -rf dist && tsc -p tsconfig.build.json",
     "prepack": "npm run build",
-    "docs": "docs/build.sh",
     "test": "bun test",
     "typecheck": "tsc --noEmit"
   },
   "devDependencies": {
     "@types/bun": "1.3.14",
-    "typedoc": "0.28.20",
     "typescript": "5.9.3"
   }
 }
