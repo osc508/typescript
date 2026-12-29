@@ -9,9 +9,6 @@ export const query = "\x1b[?2508$p"
  */
 export const fence = "\x1b[c"
 
-/** Says that there's no tree right now (§4). */
-export const clear = "\x1b]508;t=clear\x1b\\"
-
 /** Ends a session. */
 export const disable = "\x1b[?2508l"
 
@@ -30,6 +27,11 @@ export interface Capabilities {
   message: number
   /** The most nodes in a tree. */
   nodes: number
+  /**
+   * What the terminal wants back in every sequence, to tell the program from text that is only printed (§6.2). Never
+   * log it. Terminals from before draft 0.3.25 have none.
+   */
+  key?: string
 }
 
 /** What every terminal has to accept. */
@@ -41,6 +43,18 @@ const capabilities = (chunkKiB: number, messageKiB: number, nodes: number): Capa
   message: Math.max(minimumCapabilities.message, messageKiB * 1024),
   nodes: Math.max(minimumCapabilities.nodes, nodes),
 })
+
+/** The session key at the start of `numbers`, if all of it is there and in range (§6.2). */
+function sessionKey(numbers: number[]) {
+  const key = numbers.slice(0, 3)
+  return key.length === 3 && key.every((n) => n >= 1 && n <= 65535) ? key.join(".") : undefined
+}
+
+/** A sequence's parameters with the session key, if there is one (§6.2). */
+const withKey = (params: string, key: string | undefined) => (key ? `${params}:k=${key}` : params)
+
+/** Says that there's no tree right now (§4). */
+export const clear = (key: string | undefined) => `\x1b]508;${withKey("t=clear", key)}\x1b\\`
 
 /** One of the terminal's messages (§5, §9.3). */
 export type TerminalEvent =
@@ -92,10 +106,13 @@ function actionDetail(name: unknown, data: unknown): ActionDetail | undefined {
   return isActionName(name) && name !== "custom" ? { name } : undefined
 }
 
-/** A message as escape sequences no longer than `chunk` bytes (§3.3). `group` is different for each message. */
-export function toSequences(params: string, json: string, group: number, chunk: number): string[] {
+/**
+ * A message as escape sequences no longer than the terminal takes (§3.3), each with the session key. `group` is
+ * different for each message.
+ */
+export function toSequences(params: string, json: string, group: number, { chunk, key }: Capabilities): string[] {
   const payload = Buffer.from(json).toString("base64").replace(/=+$/, "")
-  const wrap = (extra: string, data: string) => `\x1b]508;${params}${extra};${data}\x1b\\`
+  const wrap = (extra: string, data: string) => `\x1b]508;${withKey(params, key)}${extra};${data}\x1b\\`
   if (wrap("", payload).length <= chunk) return [wrap("", payload)]
   const room = chunk - wrap(`:i=${group}:n=99999:m=1`, "").length
   return Array.from({ length: Math.ceil(payload.length / room) }, (_, n) => {
@@ -122,8 +139,10 @@ export function fromSequence(sequence: string): TerminalEvent | undefined {
   const match = /^\x1b\[\?508;([\d;]+)y$/.exec(sequence)
   if (!match) return undefined
   const [kind, ...p] = match[1]!.split(";").map(Number)
-  if (kind === 1 && p.length >= 5)
-    return { kind: "capabilities", capabilities: capabilities(p[1]!, p[2]!, p[3]!) }
+  if (kind === 1 && p.length >= 5) {
+    const key = sessionKey(p.slice(5))
+    return { kind: "capabilities", capabilities: { ...capabilities(p[1]!, p[2]!, p[3]!), ...(key && { key }) } }
+  }
   if (kind === 2) return { kind: "demand", resync: p[0] === 1 }
   if (kind === 3) return { kind: "idle" }
   if (kind !== 4 || p.length < 3) return undefined

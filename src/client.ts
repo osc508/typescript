@@ -216,7 +216,7 @@ export class Client {
    */
   clear() {
     if (!this.#wanted || !this.#shown) return
-    this.#options.write(clear)
+    this.#options.write(clear(this.#limits.key))
     this.#sent = undefined
     this.#shown = false
     this.#sinceFull = 0
@@ -232,7 +232,7 @@ export class Client {
 
   #send(params: string, json: string) {
     this.#group = (this.#group + 1) % 0x80000000
-    for (const sequence of toSequences(params, json, this.#group, this.#limits.chunk)) this.#options.write(sequence)
+    for (const sequence of toSequences(params, json, this.#group, this.#limits)) this.#options.write(sequence)
   }
 
   /**

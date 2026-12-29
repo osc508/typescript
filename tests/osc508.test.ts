@@ -61,6 +61,35 @@ test("sends nothing but the query to a terminal that doesn't know the protocol",
   expect(client.wanted).toBe(false)
 })
 
+test("repeats the session key", async () => {
+  const { client, written } = await started()
+  written.length = 0
+  client.feed("\x1b[?508;1;1;4;1024;10000;7;12345;54321;33333y" + demand)
+  client.publish(list("a", "b"))
+  client.publish({ ...list("a", "b"), focus: "b" })
+  client.announce("hi")
+  client.clear()
+  // The terminal starts a session over if the mode is set again.
+  client.feed("\x1b[?508;1;1;4;1024;10000;7;1;2;3y" + demand)
+  client.publish(list(...Array.from({ length: 9 }, (_, n) => n + "x".repeat(900))))
+  const all = written.join("")
+  for (const start of [
+    "t=update:f=1:k=12345.54321.33333;",
+    "t=update:k=12345.54321.33333;",
+    "t=announce:k=12345.54321.33333;",
+    "t=clear:k=12345.54321.33333\x1b\\",
+    "t=update:f=1:k=1.2.3:i=",
+  ])
+    expect(all).toContain(start)
+  expect(written.every((sequence) => sequence.includes(":k=") && sequence.length <= 4096)).toBe(true)
+  // The next session has its own.
+  await client.suspend()
+  client.resume()
+  client.feed(demand)
+  client.publish(list("a"))
+  expect(written.at(-1)).toContain("t=update:f=1;")
+})
+
 test("sends a full tree on demand, then only what changed", async () => {
   const { client, written, updates } = await started({ textActions: true })
   expect(written[1]).toBe("\x1b[?2508h\x1b[?2509h\x1b[?2510h")
