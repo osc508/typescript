@@ -23,7 +23,7 @@ It follows [draft 0.3.22 of the spec](https://osc508.github.io/specification/0.3
 - A region of more than 65535 rows isn't sent, because terminals ignore it.
 - `format` no longer marks an element with an empty key as focused when the focus is empty too.
 
-It follows [draft 0.3.19 of the spec](https://osc508.github.io/spec/).
+It follows [draft 0.3.19 of the spec](https://osc508.github.io/specification/0.3.19/).
 
 ## [0.1.2](https://github.com/osc508/typescript/releases/tag/v0.1.2) - 2026-12-23
 
@@ -34,7 +34,7 @@ It follows [draft 0.3.19 of the spec](https://osc508.github.io/spec/).
 - `format` writes the tree as it's sent, and includes `num`. Tests that compare its output may need updating.
 - Actions for ids that no element can have are ignored. Some used to reach the wrong element.
 
-It follows [draft 0.3.18 of the spec](https://osc508.github.io/spec/).
+It follows [draft 0.3.18 of the spec](https://osc508.github.io/specification/0.3.18/).
 
 ## [0.1.1](https://github.com/osc508/typescript/releases/tag/v0.1.1) - 2026-12-22
 
@@ -46,8 +46,8 @@ It follows [draft 0.3.18 of the spec](https://osc508.github.io/spec/).
 - Empty values are sent.
 - Text that a screen reader or agent puts in a field no longer has control characters in it. Line breaks and tabs stay if the field is multiline.
 
-It follows [draft 0.3.13 of the spec](https://osc508.github.io/spec/).
+It follows [draft 0.3.13 of the spec](https://osc508.github.io/specification/0.3.13/).
 
 ## [0.1.0](https://github.com/osc508/typescript/releases/tag/v0.1.0) - 2026-12-22
 
-The first release. It follows [draft 0.3.12 of the spec](https://osc508.github.io/spec/).
+The first release. It follows [draft 0.3.12 of the spec](https://osc508.github.io/specification/0.3.12/).
