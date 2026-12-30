@@ -1,3 +1,4 @@
+export { clipBounds, unionBounds } from "./bounds.ts"
 export { Client, type Options } from "./client.ts"
 export type {
   Action,
