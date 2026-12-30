@@ -4,6 +4,7 @@ The protocol is a draft, so expect breaking changes in 0.x releases.
 
 ## 0.4.1 - not released yet
 
+- `hidden` on an element keeps it, and everything inside it, from screen readers. Leaving the element out does the same and sends less, so use it only where that's hard. `TestTerminal` treats it as a real terminal does.
 - `TestTerminal`, from `osc508/testing`, is a pretend terminal with a screen reader attached. It answers your program, keeps the tree that your program sends, and acts on elements, so tests can go through your program's real output and input.
 - `clipBounds` cuts bounds to the screen or a pane, and gives `undefined` if nothing of them is left. `unionBounds` is the smallest rectangle around two. Programs did this by hand before.
 

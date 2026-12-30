@@ -151,6 +151,8 @@ export interface Element {
 
   busy?: boolean
   disabled?: boolean
+  /** Not exposed to what reads the tree, and neither is anything inside it. Leaving the element out does the same, and sends less. */
+  hidden?: boolean
   required?: boolean
   invalid?: boolean
   /** A secret. Its value is never sent (§12.3). */

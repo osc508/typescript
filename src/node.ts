@@ -164,6 +164,7 @@ export function wire(element: Element) {
     pressed: element.pressed,
     busy: flag(element.busy),
     disabled: flag(element.disabled),
+    hidden: flag(element.hidden),
     required: flag(element.required),
     invalid: flag(element.invalid),
     secret,
