@@ -4,6 +4,7 @@ The protocol is a draft, so expect breaking changes in 0.x releases.
 
 ## 0.4.1 - not released yet
 
+- `TestTerminal`, from `osc508/testing`, is a pretend terminal with a screen reader attached. It answers your program, keeps the tree that your program sends, and acts on elements, so tests can go through your program's real output and input.
 - `clipBounds` cuts bounds to the screen or a pane, and gives `undefined` if nothing of them is left. `unionBounds` is the smallest rectangle around two. Programs did this by hand before.
 
 ## [0.4.0](https://github.com/osc508/typescript/releases/tag/v0.4.0) - 2026-12-29

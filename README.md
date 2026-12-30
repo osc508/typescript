@@ -109,3 +109,26 @@ cleanup.
 `suspend` and `close` wait for the terminal's last messages. That's usually
 instant, but can take up to a second. Keep passing input to `client.feed` until
 they've finished.
+
+## Testing
+
+`TestTerminal` is a pretend terminal with a screen reader attached. Give it what
+your program writes, and give your program what it sends. Your test can then
+read the tree, and act on it as a screen reader would:
+
+```ts
+import { TestTerminal } from "osc508/testing"
+
+const terminal = new TestTerminal({ send: (data) => stdin.write(data) })
+stdout.on("data", (data) => terminal.write(data))
+startApp({ stdin, stdout })
+await settled() // however your tests wait for the program
+
+expect(terminal.focused?.label).toBe("main.ts")
+terminal.act(terminal.find("option", "README.md"), "click")
+await settled()
+expect(terminal.find("status").value).toBe("Opened README.md")
+```
+
+`terminal.format()` gives the whole tree as text, for snapshots. To test only the
+tree that you build, without a terminal, use `format` from `osc508`.

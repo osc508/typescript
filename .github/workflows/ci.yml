@@ -27,6 +27,7 @@ jobs:
       # What npm would publish has to load in Node.
       - run: npm pack --pack-destination ${{ runner.temp }}
       - run: node -e "import('osc508').then(({ Client }) => { if (!Client) process.exit(1) })"
+      - run: node -e "import('osc508/testing').then(({ TestTerminal }) => { if (!TestTerminal) process.exit(1) })"
   # The copy of the spec's shared examples has to be the current one.
   examples:
     runs-on: ubuntu-latest
