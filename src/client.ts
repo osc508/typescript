@@ -302,6 +302,14 @@ export class Client {
     await this.#drain()
   }
 
+  /**
+   * Whether the terminal has answered everything it was asked. After {@link suspend} or {@link close}, that means that
+   * nothing it sent can reach whatever reads the terminal next.
+   */
+  get drained(): boolean {
+    return this.#options.fence ? this.#unanswered.size === 0 : this.#fences.length === 0
+  }
+
   #enable() {
     const actions = this.#options.onAction !== undefined
     this.#options.write(enable(actions, actions && this.#options.textActions === true))

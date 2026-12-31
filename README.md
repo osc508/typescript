@@ -111,6 +111,18 @@ cleanup.
 instant, but can take up to a second. Keep passing input to `client.feed` until
 they've finished.
 
+If your program can end at once, such as with `process.exit()`, nothing can wait
+by then. `drainSync` reads the last messages anyway:
+
+```ts
+import { drainSync } from "osc508/exit"
+
+process.on("exit", () => {
+  void client.close()
+  drainSync(client)
+})
+```
+
 ## Testing
 
 `TestTerminal` is a pretend terminal with a screen reader attached. Give it what

@@ -26,6 +26,11 @@
       "types": "./dist/index.d.ts",
       "default": "./dist/index.js"
     },
+    "./exit": {
+      "bun": "./src/exit.ts",
+      "types": "./dist/exit.d.ts",
+      "default": "./dist/exit.js"
+    },
     "./testing": {
       "bun": "./src/testing.ts",
       "types": "./dist/testing.d.ts",
