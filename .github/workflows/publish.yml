@@ -1,0 +1,41 @@
+# Publishes each GitHub release to https://www.npmjs.com/package/osc508. npm
+# trusts this workflow, so there's no token to keep. To publish a release that
+# isn't on npm yet, start it by hand with the release's tag.
+name: Publish
+
+on:
+  release:
+    types: [published]
+  workflow_dispatch:
+    inputs:
+      tag:
+        description: The release's tag, such as v0.4.1
+        required: true
+
+permissions:
+  contents: read
+
+jobs:
+  npm:
+    runs-on: ubuntu-latest
+    environment: npm
+    permissions:
+      contents: read
+      id-token: write
+    env:
+      TAG: ${{ inputs.tag || github.event.release.tag_name }}
+    steps:
+      - uses: actions/checkout@v7
+        with:
+          ref: refs/tags/${{ inputs.tag || github.event.release.tag_name }}
+      - uses: oven-sh/setup-bun@v2
+      # Trusted publishing needs npm 11.5.1 or later, which comes with Node 24.
+      - uses: actions/setup-node@v7
+        with:
+          node-version: 24
+      # The tag and the version in package.json have to agree.
+      - run: test "v$(node -p "require('./package.json').version")" = "$TAG"
+      - run: bun install --frozen-lockfile
+      - run: bun run typecheck
+      - run: bun test
+      - run: npm publish
