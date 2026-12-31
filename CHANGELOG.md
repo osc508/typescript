@@ -2,7 +2,7 @@
 
 The protocol is a draft, so expect breaking changes in 0.x releases.
 
-## 0.4.1 - not released yet
+## [0.4.1](https://github.com/osc508/typescript/releases/tag/v0.4.1) - 2026-12-31
 
 - `hidden` on an element keeps it, and everything inside it, from screen readers. Leaving the element out does the same and sends less, so use it only where that's hard. `TestTerminal` treats it as a real terminal does.
 - `TestTerminal`, from `osc508/testing`, is a pretend terminal with a screen reader attached. It answers your program, keeps the tree that your program sends, and acts on elements, so tests can go through your program's real output and input.
