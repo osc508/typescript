@@ -5,7 +5,7 @@ import { fence, query, Scanner } from "./wire.ts"
 /** An element as the terminal knows it: with an `id` in place of its key. Relationships are ids too. */
 export interface TestNode extends Omit<
   Element,
-  "key" | "protected" | "children" | "labelledBy" | "describedBy" | "controls" | "activeDescendant"
+  "key" | "protected" | "onAction" | "children" | "labelledBy" | "describedBy" | "controls" | "activeDescendant"
 > {
   id: number
   labelledBy?: readonly number[]

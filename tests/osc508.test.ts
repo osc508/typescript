@@ -496,3 +496,54 @@ test("clears the tree until the next one", async () => {
   client.clear() // a new session has none
   expect(clears()).toBe(1)
 })
+
+test("runs an element's own code on an action", async () => {
+  const { client, actions, written } = await started()
+  const ran: string[] = []
+  const tree = (name: string, listed: Element["actions"] = ["click"]): Tree => ({
+    root: {
+      role: "group",
+      children: [
+        { key: "a", role: "button", label: "A", actions: listed, onAction: (action) => ran.push(`${name} ${action.name}`) },
+        { key: "b", role: "button", label: "B", actions: ["click"] },
+      ],
+    },
+  })
+  client.feed(demand)
+  client.publish(tree("old"))
+  client.feed("\x1b[?508;4;0;2;1y\x1b[?508;4;0;3;1y")
+  expect(actions.map((action) => action.key)).toEqual(["a", "b"])
+  expect(ran).toEqual([])
+  const [a, b] = actions as [Action, Action]
+  expect([client.handle(a), client.handle(b)]).toEqual([true, false])
+  // Nothing visible is different, so nothing is sent, but the code is new.
+  const sent = written.length
+  client.publish(tree("new"))
+  expect(written.length).toBe(sent)
+  client.handle(a)
+  // It works between the terminal asking for a whole tree and getting it.
+  client.feed("\x1b[?508;2;1y")
+  client.handle(a)
+  expect(ran).toEqual(["old click", "new click", "new click"])
+  // What isn't offered any more, or is gone, does nothing.
+  client.publish(tree("new", ["focus"]))
+  expect(client.handle(a)).toBe(false)
+  client.publish(list("b"))
+  expect(client.handle(a)).toBe(false)
+  client.publish(tree("new"))
+  client.clear()
+  expect(client.handle(a)).toBe(false)
+  expect(ran.length).toBe(3)
+  expect(written.join("")).not.toContain("onAction")
+})
+
+test("runs the code of an element whose key was taken", async () => {
+  const ran: number[] = []
+  const { client, updates } = await started({ onAction: (action) => client.handle(action) })
+  const button = (n: number): Element => ({ key: "same", role: "button", actions: ["click"], onAction: () => ran.push(n) })
+  client.feed(demand)
+  client.publish({ root: { key: "root", role: "group", children: [button(1), button(2)] } })
+  const [root] = updates().at(-1).nodes.filter((node: { role: string }) => node.role === "group")
+  for (const id of root.children) client.feed(`\x1b[?508;4;0;${id};1y`)
+  expect(ran).toEqual([1, 2])
+})

@@ -1,4 +1,4 @@
-import type { Bounds, Element, Priority, Region, Tree } from "./element.ts"
+import type { Action, ActionDetail, Bounds, Element, Priority, Region, Tree } from "./element.ts"
 
 // Limits that hold whatever the terminal advertises (§13).
 const maxDepth = 64
@@ -48,8 +48,23 @@ export interface Compiled {
   presentation: string
   region: string
   nodes: Map<number, string>
-  placed: Map<number, { key: string; actions: ReadonlySet<string>; custom: ReadonlySet<number>; lines: boolean }>
+  placed: Map<number, Placed>
+  /** Every element's id, by its key. */
+  ids: ReadonlyMap<string, number>
 }
+
+/** What a client has to remember about an element that it sent. */
+export interface Placed {
+  key: string
+  actions: ReadonlySet<string>
+  custom: ReadonlySet<number>
+  lines: boolean
+  onAction?: (action: Action) => void
+}
+
+/** Whether an element lists an action. */
+export const offers = (placed: Placed, action: ActionDetail) =>
+  action.name === "custom" ? placed.custom.has(action.customId) : placed.actions.has(action.name)
 
 /** Gives elements ids that stay the same for as long as their keys do. */
 export class Compiler {
@@ -97,6 +112,7 @@ export class Compiler {
       region: JSON.stringify(region(tree.region)),
       nodes: new Map(),
       placed: new Map(),
+      ids: used,
     }
     for (const { element, id, key, children } of all) {
       const wired = wire(element)
@@ -115,6 +131,7 @@ export class Compiler {
         actions: new Set(wired.actions),
         custom: new Set(wired.custom_actions?.map((action) => action.id)),
         lines: hasLines(element),
+        onAction: element.onAction,
       })
     }
     this.#forget(used)

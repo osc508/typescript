@@ -1,5 +1,15 @@
 import type { Action, Priority, Tree } from "./element.ts"
-import { changes, Compiler, encode, encodeAnnouncement, fullUpdate, TreeError, typed, type Compiled } from "./node.ts"
+import {
+  changes,
+  Compiler,
+  encode,
+  encodeAnnouncement,
+  fullUpdate,
+  offers,
+  TreeError,
+  typed,
+  type Compiled,
+} from "./node.ts"
 import {
   clear,
   disable,
@@ -38,7 +48,7 @@ export interface Options {
   onDemand?: () => void
   /**
    * Called when a consumer acts on an element, from {@link Client.feed}. Without it, the terminal isn't told that
-   * actions are welcome.
+   * actions are welcome. Elements can have code of their own for it, which {@link Client.handle} runs.
    */
   onAction?: (action: Action) => void
   /**
@@ -74,6 +84,8 @@ export class Client {
   #wanted = false
   /** The tree the terminal has, or undefined if it needs a full one. */
   #sent?: Compiled
+  /** The newest tree that the program has published, even if the terminal needs a full one, or it changed nothing. */
+  #latest?: Compiled
   /** Whether the terminal may have a tree, even if it needs a full one. */
   #shown = false
   #seq = 0
@@ -146,17 +158,36 @@ export class Client {
       case "idle":
         this.#wanted = false
         this.#sent = undefined
+        this.#latest = undefined
         return
       case "action": {
         // Terminals aren't meant to send actions the element didn't list, so one that does isn't listened to.
         const { node, action } = event
         const placed = this.#sent?.placed.get(node)
-        const listed = action.name === "custom" ? placed?.custom.has(action.customId) : placed?.actions.has(action.name)
-        if (!placed || !listed) return
+        if (!placed || !offers(placed, action)) return
         if (action.name === "set_value" && action.value !== undefined) action.value = typed(action.value, placed.lines)
         this.#options.onAction?.({ key: placed.key, ...action })
       }
     }
+  }
+
+  /**
+   * Runs the `onAction` of the element that an action is for. Call it from {@link Options.onAction}, right away or once
+   * the program is ready for it:
+   *
+   * ```ts
+   * onAction: (action) => queueMicrotask(() => client.handle(action)),
+   * ```
+   *
+   * It goes by the newest tree, so an action that has waited does nothing if the element is gone by then, or doesn't list
+   * the action any more. It returns whether there was something to run.
+   */
+  handle(action: Action): boolean {
+    const id = this.#latest?.ids.get(action.key)
+    const placed = id === undefined ? undefined : this.#latest?.placed.get(id)
+    if (!placed?.onAction || !offers(placed, action)) return false
+    placed.onAction(action)
+    return true
   }
 
   /** Takes the answer to the query, and starts the session if it's yes. */
@@ -195,7 +226,11 @@ export class Client {
   #publish(tree: Tree) {
     const next = this.#compiler.compile(tree, this.#limits.nodes)
     const diff = this.#sent && changes(this.#sent, next, this.#seq + 1)
-    if (this.#sent && !diff) return
+    // The code that runs on an action can be new even if nothing that's sent is.
+    if (this.#sent && !diff) {
+      this.#latest = next
+      return
+    }
     const update =
       diff && this.#resyncs < resyncsBeforeFull && diff.nodes.length < next.nodes.size
         ? diff
@@ -205,6 +240,7 @@ export class Client {
     this.#send(update.full ? "t=update:f=1" : "t=update", json)
     this.#seq += 1
     this.#sent = next
+    this.#latest = next
     this.#shown = true
     this.#sinceFull = update.full ? 0 : this.#sinceFull + 1
   }
@@ -218,6 +254,7 @@ export class Client {
     if (!this.#wanted || !this.#shown) return
     this.#options.write(clear(this.#limits.key))
     this.#sent = undefined
+    this.#latest = undefined
     this.#shown = false
     this.#sinceFull = 0
   }
@@ -274,6 +311,7 @@ export class Client {
   #end() {
     this.#wanted = false
     this.#sent = undefined
+    this.#latest = undefined
     this.#shown = false
     this.#limits = minimumCapabilities
     this.#sinceFull = 0

@@ -6,6 +6,7 @@ The protocol is a draft, so expect breaking changes in 0.x releases.
 
 - **Breaking:** `hidden` on an element is gone, and the spec no longer has it. Leave the element out of the tree instead, which does the same and sends less. `TestTerminal` no longer treats such elements differently.
 - `connectList` connects a text field to the list that it filters, and says where the focus belongs: on the field while the user types, and on an item once they've gone to it. Programs did this by hand before, and it's easy to get wrong.
+- An element can carry the code that runs when someone acts on it, in `onAction`. `client.handle(action)` runs it, from the client's own `onAction`. It goes by the newest tree, so an action for something that's gone does nothing. Programs kept a table from keys to code for this. A client's `onAction` without it still works as before.
 - `hasPopup` on an element says that it opens a menu, listbox, tree, grid or dialog, such as `"menu"` on a button that opens a menu. Without it, screen readers don't say that there's a menu. `format` writes it as `has_popup=menu`. `TestTerminal` has it too. It needs a terminal that follows the next draft of the spec, and others ignore it.
 - The documentation says which roles can be required and disabled, and that "mixed" is only for check boxes and menu items that work like them.
 

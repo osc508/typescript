@@ -29,7 +29,7 @@ const client = new Client({
   name: "myapp",
   write: (data) => terminal.write(data), // has to keep each call whole
   onDemand: () => app.redraw(),
-  onAction: (action) => app.post(() => app.act(action)),
+  onAction: (action) => app.post(() => client.handle(action)),
 })
 client.start()
 
@@ -52,6 +52,7 @@ if (client.wanted) {
           pos: 1,
           size: 1,
           actions: ["click"],
+          onAction: () => app.open("main.ts"),
         },
       ],
     },

@@ -145,6 +145,8 @@ export interface Element {
   /** Actions the element accepts. The terminal offers no others. */
   actions?: readonly Exclude<ActionName, "custom">[]
   customActions?: readonly CustomAction[]
+  /** Does what an action asks for. It's never sent, and {@link Client.handle} runs it. */
+  onAction?: (action: Action) => void
 
   /** `false` says the element can be selected but isn't, which is different from leaving it out. */
   selected?: boolean
