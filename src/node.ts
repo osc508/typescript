@@ -3,7 +3,7 @@ import type { Action, ActionDetail, Bounds, Element, Priority, Region, Tree } fr
 // Limits that hold whatever the terminal advertises (§13).
 const maxDepth = 64
 const maxChildren = 2000
-const maxText = 1024
+export const maxText = 1024
 const maxValue = 16 * 1024
 const maxCustomActions = 16
 /** The most columns or rows a terminal can have. */

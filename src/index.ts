@@ -19,3 +19,4 @@ export type {
 export { format } from "./format.ts"
 export { connectList, type ListState } from "./list.ts"
 export { codePointOffset, stringIndex, TreeError } from "./node.ts"
+export { caret, oneLine, splitText } from "./text.ts"
