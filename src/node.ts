@@ -165,7 +165,6 @@ export function wire(element: Element) {
     has_popup: element.hasPopup,
     busy: flag(element.busy),
     disabled: flag(element.disabled),
-    hidden: flag(element.hidden),
     required: flag(element.required),
     invalid: flag(element.invalid),
     secret,

@@ -166,8 +166,6 @@ export interface Element {
    * `group`, `toolbar`, or a `separator` that can have the focus (§7.3).
    */
   disabled?: boolean
-  /** Not exposed to what reads the tree, and neither is anything inside it. Leaving the element out does the same, and sends less. */
-  hidden?: boolean
   /**
    * Only for a `checkbox`, `switch`, `radiogroup`, `textbox`, `searchbox`, `combobox`, `listbox`, `tree`, `spinbutton`,
    * `gridcell`, `columnheader` or `rowheader` (§7.3). A choice between radio buttons is required as a whole, so set it

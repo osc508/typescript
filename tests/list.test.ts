@@ -7,7 +7,6 @@ const list: Element = {
   children: [
     { key: "a", role: "option" },
     { key: "more", role: "group", children: [{ key: "b", role: "option" }] },
-    { key: "c", role: "option", hidden: true },
   ],
 }
 
@@ -16,7 +15,6 @@ test("connects a field to its list", () => {
     [list, "a", false, "field", "a"],
     [list, "a", true, "a", undefined],
     [list, "b", true, "b", undefined],
-    [list, "c", true, "field", undefined],
     [list, "gone", true, "field", undefined],
     [list, undefined, true, "field", undefined],
     [undefined, "a", true, "field", undefined],

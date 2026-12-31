@@ -21,7 +21,7 @@ export function format(tree: Tree): string {
   return lines(tree.root, "").join("\n")
 }
 
-const states = ["busy", "disabled", "hidden", "required", "invalid", "secret", "multiselectable", "readonly"] as const
+const states = ["busy", "disabled", "required", "invalid", "secret", "multiselectable", "readonly"] as const
 
 /** An element with the names that are sent. */
 export type FormattedNode = ReturnType<typeof wire>

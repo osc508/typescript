@@ -25,6 +25,6 @@ export function connectList(field: Element, list: Element | undefined, state: Li
   return state.atItem && current !== undefined ? current : field.key
 }
 
-/** Whether something inside has the key, and isn't hidden. */
+/** Whether something inside has the key. */
 const shows = (element: Element, key: string): boolean =>
-  !element.hidden && !!element.children?.some((child) => !child.hidden && (child.key === key || shows(child, key)))
+  !!element.children?.some((child) => child.key === key || shows(child, key))

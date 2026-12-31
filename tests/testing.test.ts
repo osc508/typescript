@@ -149,25 +149,6 @@ test("says what's wrong with a test, or with the program", async () => {
   expect(() => textless.terminal.setValue(textless.terminal.focused!, "x")).toThrow("takes text actions")
 })
 
-test("doesn't expose what's hidden", async () => {
-  const tree = files("a", "a", "b")
-  const [filter, list] = tree.root.children!
-  const { client, terminal } = await started(tree)
-  const option = terminal.find("option", "a")
-  client.publish({ ...tree, root: { ...tree.root, children: [filter!, { ...list!, hidden: true }] } })
-  expect(terminal.findAll("listbox")).toEqual([])
-  expect(terminal.findAll("option")).toEqual([])
-  expect(terminal.focused?.label).toBe("File")
-  expect(terminal.active).toBeUndefined()
-  expect(terminal.format()).toContain('listbox "Files" hidden\n')
-  expect(() => terminal.act(option, "click")).toThrow("is hidden")
-  // The nearest element around a hidden focus that isn't hidden has the focus instead.
-  client.publish({ ...tree, focus: "a", root: { ...tree.root, children: [filter!, { ...list!, hidden: true }] } })
-  expect(terminal.focused?.label).toBe("Finder")
-  client.publish(tree)
-  expect(terminal.active?.label).toBe("a")
-})
-
 test("a terminal without support has no tree", async () => {
   const { client, terminal, written } = await started(files("a", "a"), { supported: false })
   expect(client.supported).toBe(false)

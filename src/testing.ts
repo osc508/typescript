@@ -79,8 +79,6 @@ export class TestTerminal {
   #partial = ""
   /** In reading order. */
   #nodes = new Map<number, WireNode>()
-  /** The elements that are hidden, or inside one that is. */
-  readonly #hidden = new Set<number>()
   #root?: number
   #focus?: number
   #seq = 0
@@ -143,22 +141,19 @@ export class TestTerminal {
     for (const node of update.nodes ?? []) this.#nodes.set(node.id, node)
     // Nodes that the root doesn't lead to any more are gone (§8.3).
     const kept = new Map<number, WireNode>()
-    this.#hidden.clear()
-    const keep = (id: number, hidden: boolean) => {
+    const keep = (id: number) => {
       const node = this.#nodes.get(id)
       if (!node) return
       kept.set(id, node)
-      if (hidden || node.hidden) this.#hidden.add(id)
-      for (const child of node.children ?? []) keep(child, this.#hidden.has(id))
+      for (const child of node.children ?? []) keep(child)
     }
-    if (this.#root !== undefined) keep(this.#root, false)
+    if (this.#root !== undefined) keep(this.#root)
     this.#nodes = kept
     if (this.#focus === undefined || !kept.has(this.#focus)) this.#focus = this.#root
   }
 
   #forget() {
     this.#nodes.clear()
-    this.#hidden.clear()
     this.#root = undefined
     this.#focus = undefined
     this.#region = undefined
@@ -193,19 +188,14 @@ export class TestTerminal {
     return this.#node(this.#root)
   }
 
-  /** The element the user's attention is on. If that's hidden, it's the nearest one around it that isn't (§11.2). */
+  /** The element the user's attention is on. */
   get focused(): TestNode | undefined {
-    let id = this.#focus
-    while (id !== undefined && this.#hidden.has(id))
-      id = [...this.#nodes.values()].find((node) => node.children?.includes(id!))?.id
-    return this.#node(id)
+    return this.#node(this.#focus)
   }
 
   /** The current item of a focused element that keeps the focus itself, such as a field that filters a list. */
   get active(): TestNode | undefined {
-    if (this.#focus === undefined || this.#hidden.has(this.#focus)) return undefined
-    const id = this.#nodes.get(this.#focus)?.active_descendant
-    return id === undefined || this.#hidden.has(id) ? undefined : this.#node(id)
+    return this.#node(this.#focus === undefined ? undefined : this.#nodes.get(this.#focus)?.active_descendant)
   }
 
   /** The part of the screen an inline program draws in. */
@@ -217,9 +207,9 @@ export class TestTerminal {
     return this.#presentation
   }
 
-  /** The elements with a role, and with a label if there is one, in reading order. It leaves out hidden ones. */
+  /** The elements with a role, and with a label if there is one, in reading order. */
   findAll(role: Element["role"], label?: string): TestNode[] {
-    const found = [...this.#nodes.values()].filter((node) => node.role === role && !this.#hidden.has(node.id))
+    const found = [...this.#nodes.values()].filter((node) => node.role === role)
     return found.filter((node) => label === undefined || node.label === label).map((node) => this.#node(node.id)!)
   }
 
@@ -271,7 +261,6 @@ export class TestTerminal {
   #check(node: TestNode, name: ActionName, listed = this.#nodes.get(node.id)?.actions?.some((a) => a === name)) {
     const what = `${node.role} ${JSON.stringify(node.label ?? "")}`
     if (!this.#nodes.has(node.id)) throw new Error(`The ${what} isn't in the tree any more`)
-    if (this.#hidden.has(node.id)) throw new Error(`The ${what} is hidden`)
     if (!listed) throw new Error(`The ${what} doesn't offer the action ${name}`)
     if (!this.#actions) throw new Error("The program hasn't said that it takes actions")
     if ((name === "set_value" || name === "set_selection") && !this.#textActions)
