@@ -34,9 +34,13 @@ test.each(replies)("$name", ({ node, reads, expect: expected }) => {
 })
 
 /** An element as the examples write it, with keys where the protocol has ids. */
-type SharedElement = Omit<Element, "bounds" | "customActions" | "selection" | "labelledBy" | "describedBy" | "children"> & {
+type SharedElement = Omit<
+  Element,
+  "bounds" | "customActions" | "hasPopup" | "selection" | "labelledBy" | "describedBy" | "children"
+> & {
   bounds?: [number, number, number, number]
   custom_actions?: Element["customActions"]
+  has_popup?: Element["hasPopup"]
   selection?: Element["selection"]
   labelled_by?: string[]
   described_by?: string[]
@@ -59,12 +63,13 @@ const trees: {
 }[] = await Bun.file(new URL("trees.json", import.meta.url)).json()
 
 function element(json: SharedElement): Element {
-  const { bounds, custom_actions, labelled_by, described_by, active_descendant, children, ...rest } = json
+  const { bounds, custom_actions, has_popup, labelled_by, described_by, active_descendant, children, ...rest } = json
   return {
     ...rest,
     bounds: bounds && { col: bounds[0], row: bounds[1], cols: bounds[2], rows: bounds[3] },
     actions: rest.actions as Element["actions"],
     customActions: custom_actions,
+    hasPopup: has_popup,
     labelledBy: labelled_by,
     describedBy: described_by,
     activeDescendant: active_descendant,

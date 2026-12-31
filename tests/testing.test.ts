@@ -122,6 +122,12 @@ test("acts on elements", async () => {
   ])
 })
 
+test("says what an element opens", async () => {
+  const { terminal } = await started({ root: { role: "button", label: "Sort", expanded: false, hasPopup: "menu" } })
+  expect(terminal.find("button", "Sort")).toMatchObject({ expanded: false, hasPopup: "menu" })
+  expect(terminal.format()).toBe('button "Sort" collapsed has_popup=menu *')
+})
+
 test("sets numbers", async () => {
   const { terminal, actions } = await started({ root: { key: "volume", role: "slider", num: 1, actions: ["set_value"] } })
   terminal.setValue(terminal.find("slider"), 5)

@@ -162,6 +162,7 @@ export function wire(element: Element) {
     checked: element.checked,
     expanded: element.expanded,
     pressed: element.pressed,
+    has_popup: element.hasPopup,
     busy: flag(element.busy),
     disabled: flag(element.disabled),
     hidden: flag(element.hidden),

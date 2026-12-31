@@ -174,12 +174,13 @@ export class TestTerminal {
   #node(id: number | undefined): TestNode | undefined {
     const wire = id === undefined ? undefined : this.#nodes.get(id)
     if (!wire) return undefined
-    const { children = [], bounds, custom_actions, labelled_by, described_by, active_descendant, ...rest } = wire
+    const { children = [], bounds, custom_actions, has_popup, labelled_by, described_by, active_descendant, ...rest } = wire
     const [col, row, cols, rows] = bounds ?? []
     return {
       ...rest,
       ...(bounds && { bounds: { col, row, cols, rows } as Bounds }),
       ...(custom_actions && { customActions: custom_actions }),
+      ...(has_popup && { hasPopup: has_popup }),
       ...(labelled_by && { labelledBy: labelled_by }),
       ...(described_by && { describedBy: described_by }),
       ...(active_descendant !== undefined && { activeDescendant: active_descendant }),

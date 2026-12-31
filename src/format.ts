@@ -40,6 +40,7 @@ export function formatNode(node: Omit<FormattedNode, "bounds">, focused: boolean
     node.checked !== undefined && `checked=${node.checked}`,
     node.pressed !== undefined && `pressed=${node.pressed}`,
     node.expanded !== undefined && (node.expanded ? "expanded" : "collapsed"),
+    node.has_popup && `has_popup=${node.has_popup}`,
     ...states.map((state) => node[state] && state),
     node.level && `level=${node.level}`,
     node.num !== undefined && `num=${node.num}`,

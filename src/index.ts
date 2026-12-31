@@ -8,6 +8,7 @@ export type {
   CustomAction,
   Element,
   Live,
+  Popup,
   Presentation,
   Priority,
   Region,

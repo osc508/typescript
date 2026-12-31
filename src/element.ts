@@ -91,6 +91,9 @@ export type ActionName =
   | "set_value"
   | "set_selection"
 
+/** What an element opens (§7.3). */
+export type Popup = "menu" | "listbox" | "tree" | "grid" | "dialog"
+
 /** How changes to an element are announced (§7.4). */
 export type Live = "off" | "polite" | "assertive"
 
@@ -145,14 +148,31 @@ export interface Element {
 
   /** `false` says the element can be selected but isn't, which is different from leaving it out. */
   selected?: boolean
+  /**
+   * `"mixed"` is only for a `checkbox` or `menuitemcheckbox` that stands for several others, when only some of them are
+   * checked (§7.3). Terminals take it for false on a `radio`, `menuitemradio` or `switch`.
+   */
   checked?: boolean | "mixed"
   expanded?: boolean
   pressed?: boolean
+  /** What it opens, such as a menu for a button that opens one. `expanded` says whether that's open now. */
+  hasPopup?: Popup
 
   busy?: boolean
+  /**
+   * Only for a `button`, `link`, `checkbox`, `switch`, `radio`, `radiogroup`, `textbox`, `searchbox`, `combobox`,
+   * `listbox`, `option`, `slider`, `spinbutton`, `scrollbar`, `menu`, `menubar`, `menuitem`, `menuitemcheckbox`,
+   * `menuitemradio`, `tablist`, `tab`, `tree`, `treeitem`, `grid`, `row`, `gridcell`, `columnheader`, `rowheader`,
+   * `group`, `toolbar`, or a `separator` that can have the focus (§7.3).
+   */
   disabled?: boolean
   /** Not exposed to what reads the tree, and neither is anything inside it. Leaving the element out does the same, and sends less. */
   hidden?: boolean
+  /**
+   * Only for a `checkbox`, `switch`, `radiogroup`, `textbox`, `searchbox`, `combobox`, `listbox`, `tree`, `spinbutton`,
+   * `gridcell`, `columnheader` or `rowheader` (§7.3). A choice between radio buttons is required as a whole, so set it
+   * on the `radiogroup` and not on each `radio`.
+   */
   required?: boolean
   invalid?: boolean
   /** A secret. Its value is never sent (§12.3). */
