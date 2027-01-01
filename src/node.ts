@@ -180,6 +180,7 @@ export function wire(element: Element) {
     expanded: element.expanded,
     pressed: element.pressed,
     has_popup: element.hasPopup,
+    orientation: element.orientation,
     busy: flag(element.busy),
     disabled: flag(element.disabled),
     required: flag(element.required),

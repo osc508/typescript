@@ -94,6 +94,9 @@ export type ActionName =
 /** What an element opens (§7.3). */
 export type Popup = "menu" | "listbox" | "tree" | "grid" | "dialog"
 
+/** Which way an element runs (§7.3). */
+export type Orientation = "horizontal" | "vertical"
+
 /** How changes to an element are announced (§7.4). */
 export type Live = "off" | "polite" | "assertive"
 
@@ -159,6 +162,12 @@ export interface Element {
   pressed?: boolean
   /** What it opens, such as a menu for a button that opens one. `expanded` says whether that's open now. */
   hasPopup?: Popup
+  /**
+   * Which way it runs, if that isn't the usual way for its role. It tells people which arrow keys to press. A `slider`,
+   * `tablist`, `toolbar`, `menubar` and `separator` are usually horizontal. A `scrollbar`, `listbox`, `menu` and `tree`
+   * are usually vertical, and a `radiogroup` has no usual way. Other roles can't have it (§7.3).
+   */
+  orientation?: Orientation
 
   busy?: boolean
   /**

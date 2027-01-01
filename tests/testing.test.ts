@@ -128,6 +128,12 @@ test("says what an element opens", async () => {
   expect(terminal.format()).toBe('button "Sort" collapsed has_popup=menu *')
 })
 
+test("says which way an element runs", async () => {
+  const { terminal } = await started({ root: { role: "slider", label: "Bass", orientation: "vertical" } })
+  expect(terminal.find("slider", "Bass")).toMatchObject({ orientation: "vertical" })
+  expect(terminal.format()).toBe('slider "Bass" orientation=vertical *')
+})
+
 test("sets numbers", async () => {
   const { terminal, actions } = await started({ root: { key: "volume", role: "slider", num: 1, actions: ["set_value"] } })
   terminal.setValue(terminal.find("slider"), 5)
